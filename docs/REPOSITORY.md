@@ -16,6 +16,7 @@
 npm test
 New-Item -ItemType Directory -Force output | Out-Null
 node tools/build.cjs output/candidate.html
+node tests/preparation-test.cjs output/candidate.html
 node tests/bo3-test.cjs output/candidate.html
 node tests/smoke.cjs output/candidate.html
 git diff --cached --check
@@ -27,3 +28,8 @@ git diff --cached --stat
 ## 找回旧版
 
 用 git tag -n 和 git show --stat 查看候选恢复点。在独立目录用 git archive 导出目标提交，解包后按当时的依赖和构建命令生成旧包。不要覆盖当前工作区或玩家存档。本地提交和标签都依赖同一磁盘，不能代替异地备份。
+总控在版本验收和派下一任务前查看[反馈跟踪表](FEEDBACK.md)与 npm test 输出。逐项对照当前版本的复查项，核实证据后更新状态。尚未被玩家验证的体验保持开放，不因版本切换删除。
+
+## 验收版本同步
+
+用户已授权将验收通过的代码和项目文档同步至 Illidan429/AUTO_MANAGER。远端 main 保留按版本整理的脱敏快照历史。本机原始 main 包含本地开发记录，禁止直接推送原始分支和本地标签。新版本先核对远端最新快照，再以其为父提交追加已验收源码与文档，去掉个人邮箱、内部对话标识、凭据及机器路径，逐项审查差异。仅快进同步目标分支和本次标签，重新获取后核实提交、构建和测试。远端如有其他变更先审查合并，不强制覆盖。

@@ -29,7 +29,7 @@ const fs=require('node:fs')
   if(s.week===2&&s.phase==='总部'&&s.tab===0)await p.screenshot({path:'output/新对手.png'})
   assert(s.cash>=0&&s.energy>=0)
   if(s.week===1){
-   assert.equal(s.guide[0],['组队','总部','地图','英雄','指挥','战报'].findIndex(v=>s.phase.startsWith(v)))
+   assert.equal(s.guide[0],({比赛日:1,本图部署:4})[s.phase]??['组队','总部','地图','英雄','指挥','战报'].findIndex(v=>s.phase.startsWith(v)))
    const width=await p.evaluate(lines=>{
     const ctx=document.createElement('canvas').getContext('2d')
     ctx.font='16px "Microsoft YaHei",sans-serif'
@@ -48,6 +48,12 @@ const fs=require('node:fs')
     if(offer){await p.mouse.click(offer[1],offer[2]);continue}
    }else while((await read()).buttons.some(b=>b[0].startsWith('专项')))await click('专项',true)
    await click('进入')
+  }else if(s.phase==='比赛日')await click('锁定名单')
+  else if(s.phase==='本图部署'){
+   await click('拉扯消耗')
+   await click('开始本图')
+   await p.evaluate(()=>window.advanceTime(2000))
+   await p.evaluate(()=>window.advanceTime(2000))
   }else if(s.phase==='指挥'){
    await click('',true)
    const state=()=>p.evaluate(()=>JSON.parse(window.render_game_to_text()))
@@ -104,14 +110,12 @@ const fs=require('node:fs')
     assert.equal(upcoming.week,s.week+1)
     assert.equal(upcoming.opponent===s.opponent,s.score[0]<s.score[1])
    }
-  }else if(s.phase==='英雄禁用'&&s.tier>=3){
-   await click('按推荐')
-  }else if(s.phase==='英雄选择'&&s.week===2){
-   await click('按专长');assert.equal((await read()).picks.length,5)
-  }else{
-   if(s.week===1&&s.phase==='英雄选择'&&s.picks.length===2){await p.reload();assert.deepEqual((await read()).picks,s.picks)}
-   await click('',true)
-  }
+  }else if(s.phase==='地图禁用')await click('禁用',true)
+  else if(s.phase==='地图选择'){
+   await click('选定',true)
+   await click('进入英雄禁选')
+  }else if(s.phase.startsWith('英雄'))await click('快捷补齐')
+  else assert.fail(s.phase)
  }
  assert.equal((await read()).phase,'冠军')
  assert.deepEqual([...formats.values()],[1,3,3,5,5])

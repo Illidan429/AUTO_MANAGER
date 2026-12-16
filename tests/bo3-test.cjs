@@ -116,10 +116,10 @@ async function playOffline(file){
     return button.slice(1)
    }
    const seed=restore(city()),before=account(seed)
+   start(seed)
    await p.goto(pathToFileURL(file).href)
    await p.evaluate(s=>localStorage.setItem('dawn.career.v1',JSON.stringify(s)),seed)
    await p.reload()
-   await click('进入周六比赛')
    await click('禁用')
    assert.deepEqual((await state()).pool,[1,2,3])
    await p.reload()

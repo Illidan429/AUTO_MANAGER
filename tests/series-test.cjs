@@ -151,10 +151,10 @@ async function playOffline(file){
     if(twice)await p.mouse.click(x,y)
    }
    const seed=restore(career(4)),before=accounts(seed)
+   start(seed)
    await p.goto(pathToFileURL(file).href)
    await p.evaluate(seed=>localStorage.setItem('dawn.career.v1',JSON.stringify(seed)),seed)
    await p.reload()
-   await click('进入周六比赛')
    assert.equal((await state()).pool.length,7)
    if(score[1]===2)await shot('七图池')
    await click('禁用',0,true)

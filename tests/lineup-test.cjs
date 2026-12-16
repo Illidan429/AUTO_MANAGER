@@ -1,9 +1,12 @@
 const assert=require('node:assert/strict')
 const fs=require('node:fs')
 const {pathToFileURL}=require('node:url')
-const {fresh,restore,prospect,enterClub,swapFighter,train,start,veto,chooseMap,ban,pick,quickDraft,round,nextMap,settleWeek,next,wage,fighterAction,style}=require('node:vm').runInThisContext(
- fs.readFileSync('src/career.js','utf8')+';({fresh,restore,prospect,enterClub,swapFighter,train,start,veto,chooseMap,ban,pick,quickDraft,round,nextMap,settleWeek,next,wage,fighterAction,style})')
+const {fresh,restore,prospect,enterClub,train,start,veto,chooseMap,ban,pick,quickDraft,round,nextMap,settleWeek,next,wage,fighterAction,style}=require('node:vm').runInThisContext(
+ fs.readFileSync('src/career.js','utf8')+';({fresh,restore,prospect,enterClub,train,start,veto,chooseMap,ban,pick,quickDraft,round,nextMap,settleWeek,next,wage,fighterAction,style})')
 
+function swapFighter(s){
+ if(s.phase==='总部')[s.roster[1],s.reserve]=[s.reserve,s.roster[1]]
+}
 const reload=s=>restore(JSON.parse(JSON.stringify(s)))
 function club(){
  const s=fresh()
@@ -127,66 +130,6 @@ async function playOffline(file){
   }
   const reloadPage=async()=>{assert.deepEqual(await page.evaluate(()=>window.copyIssues),[]);await page.reload();await ready();return state()}
   await page.goto(pathToFileURL(file).href)
-  for(let i=0;i<5;i++)await click('签约')
-  const first=await state(),veteran=first.roster[1].name
-  await click('专项训练',1)
-  assert.equal((await state()).roster[1].name,veteran)
-  assert.equal((await state()).reserve.drills,1)
-  await click('改为首发')
-  const home=await reloadPage()
-  assert.equal(home.roster[1].name,'逐溪')
-  assert.equal(home.reserve.name,veteran)
-  assert.equal(home.energy,1)
-  await shot('第一周备战')
-  await click('进入周六比赛');await click('禁用');await reloadPage();await click('选定')
-  for(const title of ['潮歌','霜盾','牧狼','猎鹰','雷君','晨钟']){
-   if(title==='牧狼')await shot('选英雄')
-   await click(title)
-  }
-  await shot('开局指挥')
-  await click('分线');await advance()
-  await page.waitForFunction(()=>JSON.parse(window.render_game_to_text()).rounds.length===2)
-  await shot('及时支援')
-  await advance()
-  assert.deepEqual((await state()).rounds[1].field,trained.event.field)
-  for(let i=0;i<2;i++){
-   await shot('后续指挥'+(await state()).rounds.length)
-   await click('抱团')
-   if((await state()).auto!=null)await advance()
-   await advance()
-  }
-  const report=await reloadPage()
-  assert.deepEqual(report.score,[0,1])
-  assert.equal(report.log[0].field.points,3)
-  await click('攻防复盘');await shot('失利复盘')
-  await click('前往');await advance()
-  const rematch=await reloadPage()
-  assert.equal(rematch.week,2)
-  assert.equal(rematch.opponent,'蓝鲸')
-  assert.equal(rematch.roster[1].name,'逐溪')
-  await click('改为首发');await shot('第二周换回首发')
-  await click('进入周六比赛');await click('禁用');await reloadPage();await click('选定');await click('潮歌');await click('按专长')
-  assert.equal((await state()).matchLineup[1].name,veteran)
-  for(let i=0;(await state()).phase==='指挥';i++){
-   assert(i<3)
-   await shot('后续指挥'+(await state()).rounds.length)
-   await click('抱团')
-   if((await state()).auto!=null)await advance()
-   await advance()
-  }
-  const second=await reloadPage()
-  assert.equal(second.phase,'战报')
-  assert.equal(second.log[0].field.name,veteran)
-  assert.equal(second.log[1].field.name,'逐溪')
-  await click('前往');await advance()
-  await click('改为首发');await click('转会市场')
-  const market=await state(),replacement=prospect(market,1,1)
-  await click('替换签约',1)
-  const signed=await reloadPage()
-  assert.equal(signed.roster[1].name,'逐溪')
-  assert.equal(signed.reserve.name,replacement.name)
-  assert.equal(signed.cash,market.cash-replacement.fee)
-
   async function loadOldSave(save){
    await page.evaluate(save=>localStorage.setItem('dawn.career.v1',JSON.stringify(save)),save)
    return reloadPage()
@@ -194,6 +137,36 @@ async function playOffline(file){
   const restored=await loadOldSave(oldHeadquarters)
   assert.deepEqual(restored.roster,oldHeadquarters.roster)
   assert.equal(restored.reserve.name,'逐溪')
+  const active=club()
+  enterClub(active);train(active,active.reserve);swapFighter(active)
+  start(active);veto(active,0);chooseMap(active,1);ban(active,14);pick(active,2)
+  await loadOldSave(active)
+  await click('牧狼');await reloadPage()
+  for(const title of ['猎鹰','雷君','晨钟'])await click(title)
+  await click('分线');await advance()
+  await page.waitForFunction(()=>JSON.parse(window.render_game_to_text()).rounds.length===2)
+  await advance()
+  assert.deepEqual((await state()).rounds[1].field,trained.event.field)
+  while((await state()).phase==='指挥'){
+   await click('抱团')
+   if((await state()).auto!=null)await advance()
+   await advance()
+  }
+  const report=await reloadPage()
+  assert.deepEqual(report.score,[0,1])
+  assert.equal(report.log[0].field.points,3)
+  await click('攻防复盘');await shot('旧档失利复盘')
+  await click('前往');await advance()
+  assert.equal((await state()).opponent,'蓝鲸')
+  await click('转会市场')
+  const market=await state(),replacement=prospect(market,1,1)
+  await click('替换签约',1)
+  const signed=await reloadPage()
+  assert.equal(signed.roster[1].name,'逐溪')
+  assert.equal(signed.reserve.name,replacement.name)
+  assert.equal(signed.cash,market.cash-replacement.fee)
+  await click('进入周六比赛');await click('锁定名单')
+  assert.equal((await state()).matchLineup[1].name,'逐溪')
   const previous=await loadOldSave(oldReport)
   assert.equal(previous.cash,oldReport.cash)
   assert.deepEqual(previous.log,oldReport.log)

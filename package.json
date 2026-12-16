@@ -1,7 +1,7 @@
 {
   "scripts": {
     "build": "node tools/build.cjs",
-    "test": "node tools/check-repo.cjs && node tests/bo1-test.cjs && node tests/bo3-test.cjs && node tests/series-test.cjs && node tests/lineup-test.cjs",
+    "test": "node tools/check-repo.cjs && node tests/bo1-test.cjs && node tests/bo3-test.cjs && node tests/series-test.cjs && node tests/lineup-test.cjs && node tests/preparation-test.cjs",
     "smoke": "node tests/smoke.cjs"
   },
   "dependencies": {

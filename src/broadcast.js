@@ -47,43 +47,23 @@ function calendar(){
  })
 }
 function lineup(){
- const starter=s.roster[fighterSlot],reserve=s.reserve
- label(50,335,'斗士  ·  1 个首发席位',21,gold,'left',true)
- label(770,335,'其他四名首发',20,muted,'left',true)
- const pair=starter.quickClear?[reserve,starter]:[starter,reserve]
- pair.forEach((p,i)=>{
-  const x=50+i*354,active=p===starter,accent=active?mint:muted
-  rect(x,356,338,189,'#12263c');rect(x,356,338,3,accent)
-  label(x+17,386,p.name,26,white,'left',true)
-  label(x+81,386,p.quickClear?'新人':'老将',16,muted)
-  label(x+320,386,active?'首发':'替补',18,accent,'right',true)
-  label(x+17,420,p.quickClear?'分线推进 · 清线更快，再赶去支援':'抱团强开 · 更快准备正面先手',17,gold)
-  label(x+17,452,'实力 '+p.skill+'/'+p.cap+'    周薪 ¥'+p.wage+'    专长 '+heroes[fighterSlot][p.style],17)
-  const forecast=fighterAction(s,p.quickClear?1:0,style(s),p,p.style)
-  label(x+17,478,'预计'+timing(forecast)+'   ·   '+arrival(forecast),16,forecast.points<0?red:mint)
-  trainButton(p,x+16,499,148)
-  if(!active)button(x+173,499,149,34,'改为首发',()=>swapFighter(s),true)
+ clubPlayers(s).forEach((p,i)=>{
+  const x=50+i%4*298,y=326+Math.floor(i/4)*116,role=playerRole(s,i)
+  rect(x,y,282,108,'#12263c')
+  label(x+13,y+22,p.name,22,white,'left',true)
+  label(x+268,y+22,roles[role],16,muted,'right')
+  label(x+13,y+48,'实力 '+p.skill+'/'+p.cap+'   ·   周薪 ¥'+p.wage,16)
+  label(x+13,y+79,playerSpecial(p,role)+' · '+heroPool[specialty(p,role)],14,muted)
+  trainButton(p,x+165,y+64,106)
  })
- s.roster.forEach((p,i)=>{
-  if(i===fighterSlot)return
-  const y=356+(i>fighterSlot?i-1:i)*48
-  rect(770,y,458,43,'#11253b')
-  label(782,y+22,roles[i]+'  '+p.name,17,white)
-  label(908,y+22,p.skill+'/'+p.cap+'  ·  '+heroes[i][p.style],16,muted)
-  trainButton(p,1082,y+5,135)
- })
- label(50,563,'按双方惯用打法和专长英雄预估。专项训练能缩短准备时间，首发和替补都能练。',16,muted)
  const last=s.log[0]?.field
- if(last)label(50,588,'上周回顾 · '+maps[last.map]+'    '+fieldText(last),17,last.points>0?mint:red)
+ if(last)label(50,579,'上场回顾 · '+maps[last.map]+'    '+fieldText(last),17,last.points>0?mint:red)
 }
 function trainButton(p,x,y,width){
  const gain=trainingGain(s,p)
- button(x,y,width,34,gain>0?'专项训练 +'+gain:'已达上限',()=>{
-  const plan=()=>fighterAction(s,p.quickClear?1:0,style(s),p,p.style)
-  const fighter=s.roster[fighterSlot]===p||s.reserve===p
-  const before=fighter&&timing(plan())
+ button(x,y,width,30,gain>0?'专项训练 +'+gain:'已达上限',()=>{
   const trained=train(s,p)
-  msg=p.name+' 实力 +'+trained+(fighter?'    '+before+' → '+timing(plan()):'')+'    剩余训练 '+s.energy+' 次'
+  msg=p.name+' 实力 +'+trained+'    剩余训练 '+s.energy+' 次'
  },false,gain>0&&s.energy>0)
 }
 function timing(a){
@@ -94,7 +74,8 @@ function arrival(a){
  return diff>0?'晚了 '+diff+' 秒':diff===0?'刚好赶上':'提前 '+(-diff)+' 秒'
 }
 function fieldText(a){
- return a.name+'（'+heroes[fighterSlot][a.hero]+'）'+timing(a)+'，'+arrival(a)+'    ·    对手 '+a.deadline+' 秒到场'
+ return a.name+'（'+(a.heroName??heroes[fighterSlot][a.hero])+'）'+(a.lane===undefined?'':'从'+laneNames[a.lane])+
+  timing(a)+'，'+arrival(a)+'    ·    对手 '+a.deadline+' 秒到场'
 }
 function draftedLine(){
  return starters(s).map((p,i)=>p.name+' / '+heroes[i][s.picks[i]]).join('    ·    ')
@@ -212,12 +193,16 @@ function intermission(){
  center(640,484,nextLabel+'    /    '+maps[next],32,gold,true)
  center(640,538,'重新禁选英雄，双方核心恢复至 100。',20,muted)
  if(s.matchLineup)center(640,583,'本场首发    '+starters(s).map(p=>p.name).join('   ·   '),19,mint)
+ if(s.prepVersion){
+  button(50,620,155,40,'地图顺序',()=>boardView='maps')
+  button(218,620,155,40,'上图禁选',()=>boardView='heroes')
+ }
  button(402,654,476,38,'进入'+nextLabel+'  ·  英雄禁选',()=>nextMap(s),true)
 }
 function coreReview(match){
  label(58,348,'交锋',16,muted);label(245,348,'破晓  /  '+rival(),16,muted);label(501,348,'推进结果',16,muted);label(750,348,'双方核心剩余耐久',16,muted)
  match.rounds.forEach((b,i)=>{
-  const y=382+i*43,color=b.gap>=0?mint:red
+  const y=376+i*34,color=b.gap>=0?mint:red
   label(58,y,eventName(match,i),17,color)
   label(245,y,tactics[b.t]+' vs '+tactics[b.ai],17)
   label(501,y,(b.gap>=0?'我方':'对方')+'推进，'+(b.gap>=0?'敌':'我')+'方核心损失 '+b.damage+' 点',17,color)
@@ -229,7 +214,13 @@ function coreReview(match){
   label(1220,y,'破晓  '+b.core[0]+'     /     '+rival()+'  '+b.core[1],17,white,'right')
  })
  const action=match.rounds.find(b=>b.field)?.field
- if(action)center(640,580,fieldText(action)+(action.drills?'    ·    训练节省 '+action.drills+' 秒':'')+(action.matched?'    ·    使用专长英雄':''),17,action.points>0?mint:red)
+ if(action)center(640,match.plan?544:580,fieldText(action)+(action.drills?'    ·    训练节省 '+action.drills+' 秒':'')+(action.matched?'    ·    使用专长英雄':''),17,action.points>0?mint:red)
+ const uncovered=match.rounds[0].uncovered
+ if(uncovered)label(58,541,'开局漏防 · '+uncovered.join('、'),16,red)
+ if(match.plan){
+  const pairs=planPairs(s,match).map(({p,hero,lane})=>laneNames[lane]+' '+p.name+' / '+heroPool[hero])
+  center(640,575,'开局 '+tactics[match.opening]+'    ·    '+pairs.join('     '),16,white)
+ }
 }
 function settlement(won){
  const a=s.log[0],promote=s.wins===2,champ=promote&&s.tier===4
@@ -242,13 +233,17 @@ function settlement(won){
    })
   }
   coreReview(s.series?s.series.results[reviewMap]:s)
+  if(s.prepVersion){
+   button(50,612,148,39,'地图顺序',()=>boardView='maps')
+   button(1082,612,148,39,'本图禁选',()=>boardView='heroes')
+  }
  }else if(detail){
   center(640,350,'上版赛制   ·   我方战术在前',17,muted)
   s.rounds.forEach((b,i)=>center(640,390+i*38,'第 '+(i+1)+' 局    '+tactics[b.t]+' vs '+tactics[b.ai]+'     '+(b.gap>=0?'胜利':'失利'),18,b.gap>=0?mint:red))
  }else{
   center(640,365,champ?'全球赛两胜，冠军属于破晓！':promote?'晋级 '+leagues[s.tier+1]+'    ·    晋级奖金 ¥1,200':leagues[s.tier]+'   '+s.wins+' / 2 胜    ·    还差 '+(2-s.wins)+' 胜'+(s.tier===4?'夺冠':'晋级'),26,gold,true)
   const action=a.field
-  center(640,414,action?'斗士表现    '+maps[action.map]+'    ·    '+fieldText(action):s.core?(s.series?maps[s.map]+'    ·    ':'')+eventName(s,s.rounds.length-1)+'   ·   '+reason(s.rounds.at(-1)):'第 '+s.rounds.length+' 局'+(won?'获胜':'落败')+'    '+reason(s.rounds.at(-1)),18,action?(action.points>0?mint:red):muted)
+  center(640,414,action?'关键支援    '+maps[action.map]+'    ·    '+fieldText(action):s.core?(s.series?maps[s.map]+'    ·    ':'')+eventName(s,s.rounds.length-1)+'   ·   '+reason(s.rounds.at(-1)):'第 '+s.rounds.length+' 局'+(won?'获胜':'落败')+'    '+reason(s.rounds.at(-1)),18,action?(action.points>0?mint:red):muted)
   center(640,465,'本周净收入  +¥'+a.income+'      奖金 ¥'+a.prize+'  +  赞助 ¥'+(560+s.base[1]*180)+'  −  周薪 ¥'+wage(s),20)
   center(640,511,starters(s).map((p,i)=>p.name+' +'+a.growth[i]).join('       '),21,mint)
   if(!champ)center(640,564,'第 '+s.week+' 周结束    →    第 '+(s.week+1)+' 周六    '+(won?'新对手  ':'再战  ')+nextName,22,white,true)
@@ -262,6 +257,7 @@ function singleMap(){
  const r=s.rounds.length,a=s.rounds.at(-1),end=s.phase==='战报'
  const done=end&&!reveal,won=victory(s),color=a?.gap>=0?mint:red
  const shown=done&&detail&&s.series?s.series.results[reviewMap]:s
+ const pairs=planPairs(s,shown)
  center(640,94,leagues[s.tier]+'     /     '+matchFormat(s)+(s.series?'  先赢 '+matchTarget(s)+' 图':'  单图定胜负')+'     /     '+maps[shown.map],19,muted)
  badge(130,202,'破晓');badge(1150,202,rival())
  ;[mint,red].forEach((tone,i)=>{
@@ -270,7 +266,8 @@ function singleMap(){
   label(x+260,170,'核心  '+shown.core[i]+' / 100',20,white,'right')
   rect(x,202,260,12,'#33465d')
   rect(x,202,2.6*shown.core[i],12,tone)
-  label(x,247,i?'偏好  '+tactics[style(s)]:'专长匹配  '+shown.picks.filter((h,j)=>h===starters(s)[j].style).length+' / 5',18,muted)
+  const matched=pairs?pairs.filter(({hero,p})=>hero===specialty(p,p.role)).length:shown.picks.filter((h,j)=>h===starters(s)[j].style).length
+  label(x,247,i?'偏好  '+tactics[style(s)]:'专长匹配  '+matched+' / 5',18,muted)
  })
  if(done){
   center(640,171,(s.series?'系列赛':'单图')+(won?'胜利':'失利'),32,won?mint:red,true)
@@ -287,6 +284,8 @@ function singleMap(){
   center(640,420,'破晓  '+tactics[a.t]+'      对阵      '+rival()+'  '+tactics[a.ai],21)
   center(640,470,commentary(a),20,muted)
   if(a.field)center(640,510,fieldText(a.field),21,a.field.points>0?mint:red,true)
+  else if(a.uncovered)center(640,510,'开局漏防 · '+a.uncovered.join('、'),19,gold)
+  else if(r===1&&pairs)center(640,510,laneNames.map((name,lane)=>name+' '+pairs.filter(a=>a.lane===lane).map(a=>a.p.name).join('、')).join('     /     '),18,mint)
   center(640,552,end?'核心已摧毁，进入周结算':s.phase==='局间'?'单图结束，准备下一张地图':s.auto!=null?'沿用战术，自动推进至'+eventName(s,r):'准备下一次指挥',22,gold)
   rect(390,600,500*(1-reveal/1600),3,color)
   buttons=[]
@@ -307,14 +306,13 @@ function singleMap(){
  center(640,486,r===4?'赢下这次交锋就能摧毁敌方核心。':'赢下交锋就能攻击敌方核心。金色标出适合当前任务的打法。',18,white)
  tactics.forEach((v,i)=>{
   const x=50+i*398,bonus=stages.filter(j=>focusAt(s,j)===i)
-  const allies=s.picks.flatMap((h,j)=>h===i?[heroes[j][h]]:[])
+  const allies=pairs?s.picks.filter(h=>heroTactic(h)===i).map(h=>heroPool[h]):s.picks.flatMap((h,j)=>h===i?[heroes[j][h]]:[])
   const target=bonus.map(j=>eventName(s,j)).join('、')
   rect(x,569,376,97,'#10253a')
   button(x,510,376,59,v+'   ·   '+orders[i],()=>play(i),bonus.length>0)
   buttons.at(-1).h=156
   center(x+188,588,target?'适合'+target:'可应对对手的'+tactics[(i+2)%3],16,target?gold:white)
   center(x+188,617,allies.length?'擅长此打法：'+allies.join('、'):'我方没有擅长此打法的英雄',16,muted)
-  const plan=fighter&&i!==2?fighterAction(s,i,style(s)):null
-  center(x+188,646,plan?fighter+'预计'+timing(plan)+'，'+arrival(plan):'小心对方'+tactics[(i+1)%3],16,plan?(plan.points<0?red:mint):white)
+  center(x+188,646,'小心对方'+tactics[(i+1)%3],16,white)
  })
 }

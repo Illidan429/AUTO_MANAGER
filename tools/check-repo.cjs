@@ -44,5 +44,35 @@ for(const file of files){
  if(file.startsWith('docs/')&&file.endsWith('.md')&&file!==index&&!linked.has(file))
   errors.push('Add to docs/README.md: '+file)
 }
+// Keep unresolved observations visible across releases, including when STATUS is replaced.
+const ledger='docs/FEEDBACK.md'
+if(!files.has(ledger)||!fs.existsSync(ledger))errors.push('Missing feedback ledger')
+else {
+ const rows=body=>body.split(/\r?\n/).filter(line=>/^\|\s*[A-Z]/.test(line))
+  .map(line=>line.split('|').slice(1,-1).map(cell=>cell.trim()))
+ const items=new Map(),due=[]
+ const versions=fs.readFileSync('docs/CHANGELOG.md','utf8').matchAll(/^\| (\d+)\.(\d+)/gm)
+ const rank=v=>{const [major,minor]=v.split('.').map(Number);return major*10000+minor}
+ const current=Math.max(...Array.from(versions, v=>rank(v[1]+'.'+v[2])))
+ const body=fs.readFileSync(ledger,'utf8')
+ for(const row of rows(body)){
+  const [id,,state,version]=row
+  if(row.length!==7||row.some(x=>!x)||! /^[A-Z]+\d+$/.test(id)||!/^\d+\.\d+$/.test(version)
+     ||!['已排期','进行中','待验证','已解决','已替代'].includes(state)||items.has(id)){
+   errors.push('Invalid or duplicate feedback row: '+id);continue
+  }
+  items.set(id,version)
+  if(!['已解决','已替代'].includes(state)&&rank(version)<=current)due.push(id)
+ }
+ if(!items.size||!Number.isFinite(current))errors.push('Cannot determine feedback review scope')
+ if(git('ls-tree','--name-only','HEAD','--',ledger).trim()){
+  for(const [id,,,version] of rows(git('show','HEAD:'+ledger))){
+   if(!items.has(id))errors.push('Feedback removed: '+id)
+   else if(rank(items.get(id))>rank(version)&&!body.includes(id+' '+version+' → '+items.get(id)))
+    errors.push('Record deferral with reason: '+id+' '+version+' → '+items.get(id))
+  }
+ }
+ if(due.length)console.log('Feedback to review before handoff: '+due.join(', '))
+}
 if(errors.length){console.error(errors.join('\n'));process.exitCode=1}
 else console.log('Repository checks passed: '+files.size+' tracked files, '+links+' local links')
