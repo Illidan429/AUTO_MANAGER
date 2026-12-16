@@ -15,10 +15,27 @@ const fs=require('node:fs')
   await p.mouse.click(x,y)
  }
  fs.mkdirSync('output',{recursive:true})
+ assert.equal((await read()).guide[0],0)
+ await click('收起引导');await p.reload()
+ assert.equal((await read()).guide,null)
+ await click('教练引导')
+ assert.equal((await read()).guide[0],0)
+ // Simulate a save written before the guide preference existed.
+ await p.evaluate(()=>localStorage.removeItem('dawn.career.v1.guide'))
+ await p.reload()
  const seen=new Set()
  for(let n=0;n<700;n++){
   const s=await read(),k=s.phase+s.tab
   assert(s.cash>=0&&s.energy>=0)
+  if(s.week===1){
+   assert.equal(s.guide[0],['组队','总部','地图','英雄','指挥','战报'].findIndex(v=>s.phase.startsWith(v)))
+   const width=await p.evaluate(lines=>{
+    const ctx=document.createElement('canvas').getContext('2d')
+    ctx.font='16px "Microsoft YaHei",sans-serif'
+    return Math.max(...lines.map(line=>ctx.measureText(line).width))
+   },s.guide.slice(2))
+   assert(width<575,s.guide.join(' '))
+  }else assert.equal(s.guide,null)
   if(!seen.has(k)){seen.add(k);await p.screenshot({path:'output/'+k+'.png'})}
   if(s.phase==='冠军'){console.log('champion',s.week,seen);break}
   if(s.phase==='组队')await click('签约')

@@ -1,5 +1,59 @@
 const gold='#ffcf82',mint='#64e8da',white='#edf5ff',muted='#9bb3cd',red='#ff9484'
 const key='dawn.career.v1'
+const guideKey=key+'.guide'
+let guideSetting=localStorage.getItem(guideKey)
+const guided=()=>!confirming&&(guideSetting===null?s.week===1:guideSetting==='on')
+function weakest(){
+ return s.roster.filter(p=>p.skill<p.cap).sort((a,b)=>a.skill-b.skill)[0]
+}
+function advice(){
+ const phase=s.phase,i=s.roster.length
+ if(phase==='组队'){
+  const reserve=(4-i)*180
+  return [0,'签下'+roles[i]+'  ·  第 '+(i+1)+' 个位置，共 5 个',
+   '实力决定当前表现，潜力是训练上限。左边的新人更适合长期培养。',
+   s.cash<650+reserve?'要留 ¥'+reserve+' 补齐后面的席位，这次只能签新人。':
+   '右边的主力现在强 6 点。'+(i===0?'先签新人，留 ¥700 升级训练室。':'签约费只付一次，周薪每场赛后扣除。')]
+ }
+ if(phase==='总部'){
+  if(tab===1)return [1,'换人前，先比较实力和上限','左边是现役选手，右边是候选人。点击替换后，原选手立即离队。','转会是可选项。回到「阵容训练」安排本周训练。']
+  if(tab===2)return [1,'升级会立即生效，之后每周都能受益','训练室提高单次收益，教练组增加次数，直播间增加收入。','想培养新人，可以先升级训练室，再回「阵容训练」练人。']
+  if(tab===3)return [1,'每周打一场，累计两胜晋级','失利不会扣掉已经拿到的胜场。每次晋级还能拿到 ¥1,200。','回「阵容训练」备战，或直接进入比赛。']
+  const p=weakest()
+  if(s.energy&&p)return [1,'先训练'+p.name+'，再迎战'+rival(),
+   '五人实力的平均值向下取整就是战队实力。'+p.name+'当前最低，点击金色训练按钮。',
+   '免费训练还剩 '+s.energy+' 次，不能留到下周。'+(!s.base[0]&&s.cash>=700?'也可以先去「基地建设」升级训练室。':'转会和建设都可以以后再做。')]
+  return [1,'准备就绪，点击「进入比赛」',s.energy?'全员已达上限，之后可通过转会补强。':'训练次数已用完，下周会恢复。','接下来先禁选地图，再挑英雄，最后由你指挥每个回合。']
+ }
+ if(phase==='地图禁用')return [2,'先禁掉对手擅长的地图','禁用后双方都不能选。'+rival()+'偏好'+tactics[style(s)]+'，可以禁掉金色标记的地图。','对手随后也会禁一张，剩下两张由你选。']
+ if(phase==='地图选择')return [2,'选一张适合队员的地图','第 2 和第 5 回合，使用地图优势战术可获得 5 点目标分。','卡片上的人数代表擅长该战术的队员数，人数越多越容易搭配。']
+ if(phase==='英雄禁用'){
+  const j=style(s),i=s.roster.findIndex(p=>p.style!==j)
+  return [3,i<0?'点一个英雄，禁止双方使用':'建议禁用'+heroes[i][j]+'，限制对手的'+tactics[j],
+   i<0?'双方都偏好同一种战术，可以保留红色列的英雄，选人时先抢。':'红色列是对手强项。我方'+roles[i]+s.roster[i].name+'擅长'+tactics[s.roster[i].style]+'，禁掉它影响小。',
+   '对手也会禁一名英雄，接下来每个位置各选一人。']
+ }
+ if(phase==='英雄选择')return [3,'为'+s.roster[s.picks.length].name+'选英雄  ·  '+(s.picks.length+1)+' / 5',
+  '英雄符合选手专长，每回合阵容 +1。符合当回合战术，再加 1。','专长被禁时，可以围绕地图优势「'+tactics[s.map%3]+'」选人。对手会跟选同位置。']
+ if(phase==='指挥')return [4,'第 '+(s.rounds.length+1)+' 回合  ·  先赢 3 回合拿下本场',
+  '点下方战术立即结算。金色选项目标 +5，克制对手 +6，每名适配英雄 +1。',
+  '双方分数相减，合计 ≥ 0 就赢。对手偏好'+tactics[style(s)]+'，但可能变招。']
+ if(phase==='冠军')return [5,'你带领破晓赢得了全球冠军','下方是最近五场的战绩。','想尝试另一套阵容，可点击「重开」开启新生涯。']
+ return [5,s.wins===2?(s.tier===4?'全球赛两胜，去捧杯吧！':'已拿到两胜，点击右下角晋级'):'还差 '+(2-s.wins)+' 场胜利'+(s.tier===4?'就能夺冠':'即可晋级'),
+  '每行是一个回合。实力、阵容、克制、目标和临场发挥相加，负分就输。',
+  (s.score[0]===3?'赢球每人实力 +1。':'输球每人实力 +2，已有胜场保留。')+'达到潜力上限后停止成长。']
+}
+function guidePanel(){
+ const [step,title,one,two]=advice()
+ rect(625,73,605,164,'#071524ed');rect(625,73,3,164,gold)
+ ;['组队','备战','地图','英雄','指挥','战报'].forEach((v,i)=>{
+  label(650+i*95,98,(i<step?'✓ ':i+1+' ')+v,16,i===step?gold:i<step?mint:muted)
+  if(i<5)label(720+i*95,98,'›',17,muted)
+ })
+ label(650,137,title,21,white,'left',true)
+ label(650,174,one,16,white)
+ label(650,206,two,16,muted)
+}
 let s=JSON.parse(localStorage.getItem(key)||'null')||fresh(),scene,c,tex,buttons=[],hover,tab=0,msg='',confirming=false
 const rival=()=>rivals[s.tier*2+Math.min(1,matchWins(s))]
 function rect(x,y,w,h,color){c.fillStyle=color;c.fillRect(x,y,w,h)}
@@ -55,9 +109,13 @@ function draw(){
  label(884,30,'资金   ¥ '+s.cash.toLocaleString(),19,gold)
  button(1095,10,74,38,'全屏',fullscreen)
  button(1179,10,76,38,'重开',()=>confirming=true)
+ if(!confirming)button(490,10,144,38,guided()?'收起引导':'教练引导',()=>{
+  guideSetting=guided()?'off':'on';localStorage.setItem(guideKey,guideSetting)
+ })
+ if(guided())guidePanel()
  label(50,99,'０'+(s.tier+1)+'   /   ０５      '+leagues[s.tier]+'     ·     '+s.wins+' / 2 胜',18,gold)
  label(48,152,s.phase==='组队'?'组建你的网吧队':s.phase==='冠军'?'世界之巅':'破晓   VS   '+rival(),40,white,'left',true)
- label(50,208,s.phase==='组队'?'签下五名首发。每个位置二选一，剩余资金可用于升级基地。':s.phase==='冠军'?'从网吧到全球冠军，破晓捧起了奖杯。':'对手实力  '+enemy(s)+'      偏好  '+tactics[style(s)]+'      周薪  ¥ '+wage(s)+'      赞助  ¥ '+(560+s.base[1]*180),18)
+ label(50,208,s.phase==='组队'?'你是破晓的教练。签齐五人，赢两场网吧赛，向全球冠军进发。':s.phase==='冠军'?'从网吧到全球冠军，破晓捧起了奖杯。':'对手实力  '+enemy(s)+'      偏好  '+tactics[style(s)]+'      周薪  ¥ '+wage(s)+'      赞助  ¥ '+(560+s.base[1]*180),18)
  if(confirming){
   label(640,360,'确定清除当前生涯？',30,white,'center')
   button(405,440,220,58,'保留存档',()=>confirming=false)
@@ -67,7 +125,7 @@ function draw(){
  else if(s.phase==='冠军')history()
  else match()
  label(48,697,msg||'自动保存开启     /     F 全屏',16,msg?gold:muted)
- label(1230,697,'DAWN    //    0.1   试玩版',15,muted,'right')
+ label(1230,697,'DAWN    //    0.1.1   试玩版',15,muted,'right')
  tex.refresh()
 }
 function recruit(){
@@ -81,7 +139,7 @@ function recruit(){
   label(x+30,428,'实力  '+p.skill+'    潜力  '+p.cap+'    周薪  ¥'+p.wage+'    擅长  '+tactics[p.style],19)
   button(x+30,477,518,55,'签约   ¥ '+p.fee,()=>{
    s.cash-=p.fee;s.roster.push(p);if(i===4)s.phase='总部'
-  },true,s.cash-p.fee>=(4-i)*180)
+  },!guided()||!b,s.cash-p.fee>=(4-i)*180)
  }
  label(50,618,'已签约     '+(s.roster.map(p=>p.name).join('     /     ')||'等待第一名队员加入'),20,muted)
 }
@@ -96,7 +154,7 @@ function home(){
   if(!tab){
    rect(470,y+23,145,6,'#334961');rect(470,y+23,145*p.skill/100,6,mint)
    label(663,y+26,tactics[p.style],18);label(815,y+26,'周薪  ¥'+p.wage,17,muted)
-   button(1000,y+5,210,41,'专项训练   +'+Math.min(p.cap-p.skill,3+s.base[0]),()=>msg=p.name+'  实力 +'+grow(p,3+s.base[0])+'    剩余训练 '+(--s.energy),false,s.energy>0&&p.skill<p.cap)
+   button(1000,y+5,210,41,'专项训练   +'+Math.min(p.cap-p.skill,3+s.base[0]),()=>msg=p.name+'  实力 +'+grow(p,3+s.base[0])+'    剩余训练 '+(--s.energy),guided()&&p===weakest(),s.energy>0&&p.skill<p.cap)
   }else{
    const q=prospect(s,i,1)
    label(480,y+26,'→   '+q.name+'    '+q.skill+' / '+q.cap+'    '+tactics[q.style]+'    周薪 ¥'+q.wage,18)
@@ -111,7 +169,7 @@ function home(){
  })
  if(tab===3)history()
  label(50,639,s.energy?'未使用的训练次数将在比赛后清零':'训练结束，准备迎战'+rival(),18,muted)
- button(885,610,343,58,'进入比赛    ›',()=>start(s),true)
+ button(885,610,343,58,'进入比赛    ›',()=>start(s),!guided()||!s.energy||!weakest()||tab!==0)
 }
 function history(){
  label(50,342,leagues.join('    ›    '),21,gold)
@@ -131,14 +189,15 @@ function match(){
    label(x+24,378,maps[m],26,white,'left',true)
    label(x+24,433,objectives[m],18,muted)
    label(x+24,480,'优势战术   '+tactics[m%3],19,mint)
-   button(x+20,533,242,55,first?'禁用':'选定',()=>{if(first)veto(s,m);else{s.map=m;s.phase='英雄禁用'}},!first)
+   if(!first)label(x+24,510,s.roster.filter(p=>p.style===m%3).length+' 名队员擅长',16,muted)
+   button(x+20,533,242,55,first?'禁用':'选定',()=>{if(first)veto(s,m);else{s.map=m;s.phase='英雄禁用'}},!first||guided()&&m%3===style(s))
   })
  }else if(phase==='英雄禁用'){
   label(340,285,'双方各禁一名英雄。优先限制对手偏好的战术。',18,muted)
   tactics.forEach((v,j)=>label(385+j*325,341,v,19,j===style(s)?red:mint,'center'))
   heroes.forEach((row,i)=>{
    label(50,394+i*58,roles[i],19)
-   row.forEach((v,j)=>button(235+j*325,369+i*58,300,49,v,()=>ban(s,i*3+j)))
+   row.forEach((v,j)=>button(235+j*325,369+i*58,300,49,v,()=>ban(s,i*3+j),guided()&&j===style(s)&&i===s.roster.findIndex(p=>p.style!==j)))
   })
  }else if(phase==='英雄选择'){
   const i=s.picks.length,p=s.roster[i]
@@ -167,7 +226,7 @@ function match(){
 }
 function fullscreen(){if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen()}
 function hit(p){return buttons.find(b=>p.x>=b.x&&p.x<b.x+b.w&&p.y>=b.y&&p.y<b.y+b.h)}
-window.render_game_to_text=()=>JSON.stringify({...s,tab,msg,origin:'top left, x right y down',buttons:buttons.map(({title,x,y,w,h})=>[title,x+w/2,y+h/2])})
+window.render_game_to_text=()=>JSON.stringify({...s,tab,msg,guide:guided()?advice():null,origin:'top left, x right y down',buttons:buttons.map(({title,x,y,w,h})=>[title,x+w/2,y+h/2])})
 window.advanceTime=()=>{if(tex)draw()}
 new Phaser.Game({type:Phaser.CANVAS,width:1280,height:720,scale:{mode:Phaser.Scale.FIT,autoCenter:Phaser.Scale.CENTER_BOTH},scene:{create(){
  scene=this;tex=this.textures.createCanvas('board',1280,720);c=tex.context
@@ -183,5 +242,3 @@ new Phaser.Game({type:Phaser.CANVAS,width:1280,height:720,scale:{mode:Phaser.Sca
  })
  draw()
 }}})
-
-
