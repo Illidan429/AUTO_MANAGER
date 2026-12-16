@@ -1,8 +1,8 @@
 const assert=require('node:assert/strict')
 const fs=require('node:fs')
 const {pathToFileURL}=require('node:url')
-const {fresh,restore,prospect,enterClub,swapFighter,train,start,veto,chooseMap,ban,pick,quickDraft,round,nextMap,settleWeek,next,wage}=require('node:vm').runInThisContext(
- fs.readFileSync('src/career.js','utf8')+';({fresh,restore,prospect,enterClub,swapFighter,train,start,veto,chooseMap,ban,pick,quickDraft,round,nextMap,settleWeek,next,wage})')
+const {fresh,restore,prospect,enterClub,swapFighter,train,start,veto,chooseMap,ban,pick,quickDraft,round,nextMap,settleWeek,next,wage,fighterAction,style}=require('node:vm').runInThisContext(
+ fs.readFileSync('src/career.js','utf8')+';({fresh,restore,prospect,enterClub,swapFighter,train,start,veto,chooseMap,ban,pick,quickDraft,round,nextMap,settleWeek,next,wage,fighterAction,style})')
 
 const reload=s=>restore(JSON.parse(JSON.stringify(s)))
 function club(){
@@ -23,6 +23,8 @@ function blueWhale({training=false,rookie=true,hero=1,opening=1}={}){
  s=reload(s)
  round(s,s.auto)
  const event=s.rounds[1]
+ const forecast=fighterAction(s,opening,style(s),s.roster[1],hero)
+ assert.deepEqual(forecast,event.field)
  assert.equal(event.gap,Math.floor(s.matchLineup.reduce((sum,p)=>sum+p.skill,0)/5)-49+event.fit+event.counter+event.objective+event.luck+event.field.points)
  finishMap(s,[opening,0,0])
  assert.equal(s.log[0].rival,'蓝鲸')
@@ -108,6 +110,14 @@ async function playOffline(file){
   const state=()=>page.evaluate(()=>JSON.parse(window.render_game_to_text()))
   const ready=()=>page.waitForFunction(()=>window.render_game_to_text&&JSON.parse(window.render_game_to_text()).buttons.length)
   const advance=()=>page.evaluate(()=>window.advanceTime(2000))
+  await page.addInitScript(()=>{
+   const draw=CanvasRenderingContext2D.prototype.fillText
+   window.copyIssues=[]
+   CanvasRenderingContext2D.prototype.fillText=function(value,...args){
+    if(/目标分|交锋得分|目标加分|总分差|适配|临场发挥 [+-]|克制 [+-]|分差绝对值/.test(value))window.copyIssues.push(value)
+    return draw.call(this,value,...args)
+   }
+  })
   const shot=name=>page.screenshot({path:'output/首发竞争-'+name+'.png'})
   const click=async(prefix,index=0)=>{
    await ready()
@@ -115,7 +125,7 @@ async function playOffline(file){
    assert(button,prefix)
    await page.mouse.click(button[1],button[2])
   }
-  const reloadPage=async()=>{await page.reload();await ready();return state()}
+  const reloadPage=async()=>{assert.deepEqual(await page.evaluate(()=>window.copyIssues),[]);await page.reload();await ready();return state()}
   await page.goto(pathToFileURL(file).href)
   for(let i=0;i<5;i++)await click('签约')
   const first=await state(),veteran=first.roster[1].name
@@ -129,13 +139,18 @@ async function playOffline(file){
   assert.equal(home.energy,1)
   await shot('第一周备战')
   await click('进入周六比赛');await click('禁用');await reloadPage();await click('选定')
-  for(const title of ['潮歌','霜盾','牧狼','猎鹰','雷君','晨钟'])await click(title)
+  for(const title of ['潮歌','霜盾','牧狼','猎鹰','雷君','晨钟']){
+   if(title==='牧狼')await shot('选英雄')
+   await click(title)
+  }
+  await shot('开局指挥')
   await click('分线');await advance()
   await page.waitForFunction(()=>JSON.parse(window.render_game_to_text()).rounds.length===2)
   await shot('及时支援')
   await advance()
   assert.deepEqual((await state()).rounds[1].field,trained.event.field)
   for(let i=0;i<2;i++){
+   await shot('后续指挥'+(await state()).rounds.length)
    await click('抱团')
    if((await state()).auto!=null)await advance()
    await advance()
@@ -154,6 +169,7 @@ async function playOffline(file){
   assert.equal((await state()).matchLineup[1].name,veteran)
   for(let i=0;(await state()).phase==='指挥';i++){
    assert(i<3)
+   await shot('后续指挥'+(await state()).rounds.length)
    await click('抱团')
    if((await state()).auto!=null)await advance()
    await advance()

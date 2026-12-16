@@ -21,7 +21,7 @@ function advice(){
    '开赛锁定五人，地图之间只换英雄。']
  }
  if(phase==='地图禁用')return [2,'先禁掉对手擅长的地图','禁用后双方都不能选。'+rival()+'偏好'+tactics[style(s)]+'，可以禁掉金色标记的地图。',mapInstructions(true)]
- if(phase==='地图选择')return [2,s.series?'选一张适合队员的首图':'选一张适合队员的地图','地图目标与决战中，使用优势战术可获得 5 点目标分。',mapInstructions(false)]
+ if(phase==='地图选择')return [2,s.series?'选一张适合队员的首图':'选一张适合队员的地图','争夺地图目标和决战时，优先考虑队员擅长的打法。',mapInstructions(false)]
  if(phase==='英雄禁用'){
   const lineup=starters(s),j=style(s),i=lineup.findIndex(p=>p.style!==j)
   return [3,i<0?'点一个英雄，禁止双方使用':'建议禁用'+heroes[i][j]+'，限制对手的'+tactics[j],
@@ -29,14 +29,14 @@ function advice(){
    '对手也会禁一名英雄，接下来每个位置各选一人。']
  }
  if(phase==='英雄选择')return [3,'为'+starters(s)[s.picks.length].name+'选英雄  ·  '+(s.picks.length+1)+' / 5',
-  '英雄符合选手专长，每次交锋阵容 +1。斗士使用专长英雄还能加快行动。','专长被禁时，可以围绕地图优势「'+tactics[s.map%3]+'」选人。对手会跟选同位置。']
+  '选手用拿手英雄更有优势。斗士还可以更快赶到争夺地点。','专长被禁时，可以围绕地图优势「'+tactics[s.map%3]+'」选人。对手会跟选同位置。']
  if(phase==='指挥'&&s.core)return [4,leagues[s.tier]+' '+matchFormat(s),s.series?'击破对方核心拿下一图，先赢 '+matchTarget(s)+' 图赢下整场。':'击破对方核心即获胜。','前两次指挥各覆盖两次交锋。']
  if(phase==='指挥')return [4,'第 '+(s.rounds.length+1)+' 局  ·  先赢 3 局拿下本场',
-  '点战术后自动播报。金色选项目标 +5，克制对手 +6，每名适配英雄 +1。',
+  '金色表示适合当前目标的打法，选定后自动播报。',
   '双方分数相减，合计 ≥ 0 就赢。对手偏好'+tactics[style(s)]+'，但可能变招。']
  if(phase==='冠军')return [5,'你带领破晓赢得了全球冠军','下方是最近五场的战绩。','想尝试另一套阵容，可点击「重开」开启新生涯。']
  return [5,s.wins===2?(s.tier===4?'全球赛两胜，去捧杯吧！':'已拿到两胜，点击右下角晋级'):'还差 '+(2-s.wins)+' 场胜利'+(s.tier===4?'就能夺冠':'即可晋级'),
-  '复盘可查看每次交锋的实力、阵容、克制、目标和临场发挥。',
+  '复盘可查看双方战术、队员行动和核心损伤。',
   (victory(s)?'赢球首发实力 +1。':'输球首发实力 +2，已有胜场保留。')+'达到潜力上限后停止成长。']
 }
 function guidePanel(){
@@ -112,7 +112,14 @@ function draw(){
  if(rollover){weekIntro();tex.refresh();return}
  if(showdown()&&!confirming){
   arena()
-  if(!reveal)label(48,695,s.phase==='指挥'?(guided()?'提示开启   ·   对手偏好'+tactics[style(s)]+'，试试用'+tactics[(style(s)+1)%3]+'克制。对手也有可能变招。':'周六比赛日    ›    周日结算'):'自动保存开启',16,muted)
+  if(!reveal){
+   const hints=[]
+   if(s.phase==='指挥'){
+    if(s.matchLineup&&!s.rounds.length)hints.push('到场时间按'+rival()+'惯用的「'+tactics[style(s)]+'」预估。')
+    if(guided())hints.push('如果对方选择'+tactics[style(s)]+'，可以用'+tactics[(style(s)+1)%3]+'应对。')
+   }
+   label(48,695,hints.join('   ')||'自动保存开启',16,muted)
+  }
   tex.refresh();return
  }
  if(guided())guidePanel()
@@ -233,6 +240,10 @@ function match(){
    const x=50+j*398,ok=![s.ban,s.aiBanHero].includes(i*3+j)
    label(x+185,424,tactics[j],19,p.style===j?mint:muted,'center')
    button(x,463,370,68,v+(ok?'':'   已禁用'),()=>pick(s,j),j===p.style,ok)
+   if(ok&&i===fighterSlot&&s.matchLineup){
+    const plan=fighterAction(s,p.quickClear?1:0,style(s),p,j)
+    center(x+185,550,'预计'+timing(plan)+'，'+arrival(plan),17,plan.points<0?red:mint)
+   }
   })
   label(50,578,'我方    '+s.picks.map((v,i)=>heroes[i][v]).join('    '),18,mint)
   label(50,622,'敌方    '+s.foes.map((v,i)=>heroes[i][v]).join('    '),18,red)

@@ -136,8 +136,8 @@ function quickDraft(s){
  autoPick(s)
 }
 const contestDeadline=(split,ai)=>(split?11:8)-Number(ai===0)
-function fighterAction(s,t,ai){
- const p=s.matchLineup[fighterSlot],hero=s.picks[fighterSlot],matched=hero===p.style
+function fighterAction(s,t,ai,p=s.matchLineup[fighterSlot],hero=s.picks[fighterSlot]){
+ const matched=hero===p.style
  const split=t===1,drills=drillLevel(p),travel=split?3:0
  const specialty=split===Boolean(p.quickClear)
  const setup=Math.max(2,(split?12:9)+Math.floor((enemy(s)-p.skill)/5)-2*Number(specialty)-Number(matched)-drills)
@@ -207,4 +207,3 @@ function next(s){
 }
 
 function matchWins(s){return s.wins-Number(s.phase==="战报"&&victory(s))}
-
