@@ -64,7 +64,7 @@ function round(s,t){
  const income=560+s.base[1]*180+prize-wage(s)
  s.cash+=income
  const growth=s.roster.map(p=>grow(p,won?1:2))
- s.log.unshift({week:s.week,tier:s.tier,score:s.score,income,growth,prize})
+ s.log.unshift({rival:rivals[s.tier*2+s.wins],week:s.week,tier:s.tier,score:s.score,income,growth,prize})
  s.log.length=Math.min(20,s.log.length)
  if(won)s.wins++
  s.phase='战报'

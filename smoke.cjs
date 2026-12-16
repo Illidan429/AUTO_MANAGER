@@ -26,6 +26,7 @@ const fs=require('node:fs')
  const seen=new Set()
  for(let n=0;n<700;n++){
   const s=await read(),k=s.phase+s.tab
+  if(s.week===2&&s.phase==='总部'&&s.tab===0)await p.screenshot({path:'output/新对手.png'})
   assert(s.cash>=0&&s.energy>=0)
   if(s.week===1){
    assert.equal(s.guide[0],['组队','总部','地图','英雄','指挥','战报'].findIndex(v=>s.phase.startsWith(v)))
@@ -47,9 +48,39 @@ const fs=require('node:fs')
     if(offer){await p.mouse.click(offer[1],offer[2]);continue}
    }else while((await read()).buttons.some(b=>b[0].startsWith('专项')))await click('专项',true)
    await click('进入')
+  }else if(s.phase==='指挥'){
+   await click('',true)
+   const state=()=>p.evaluate(()=>JSON.parse(window.render_game_to_text()))
+   const result=await state()
+   assert(result.reveal>0&&!result.buttons.length)
+   assert.equal(result.rounds.length,s.rounds.length+1)
+   await p.mouse.click(1030,560)
+   assert.deepEqual((await state()).score,result.score)
+   if(s.week===1){
+    await p.screenshot({path:'output/局间'+result.rounds.length+'.png'})
+    if(!s.rounds.length)await p.waitForFunction(()=>!JSON.parse(window.render_game_to_text()).reveal)
+   }
+   await p.evaluate(()=>window.advanceTime(2000))
   }else if(s.phase==='战报'){
    console.log(s.week,s.tier,s.score)
+   assert.equal(s.log[0].rival,s.opponent)
+   if(s.week===1){
+    await click('逐局复盘');assert((await read()).detail)
+    await click('返回结算');await p.reload();assert.deepEqual((await read()).log,s.log)
+   }
    await click('',true)
+   if(s.week<=4){
+    await p.waitForTimeout(900)
+    await p.screenshot({path:"output/换周"+s.week+".png"})
+   }
+   await p.evaluate(()=>window.advanceTime(2000))
+   const upcoming=await read()
+   if(upcoming.phase!=='冠军'){
+    assert.equal(upcoming.week,s.week+1)
+    assert.equal(upcoming.opponent===s.opponent,s.score[0]!==3)
+   }
+  }else if(s.phase==='英雄选择'&&s.week===2){
+   await click('按专长');assert.equal((await read()).picks.length,5)
   }else{
    if(s.week===1&&s.phase==='英雄选择'&&s.picks.length===2){await p.reload();assert.deepEqual((await read()).picks,s.picks)}
    await click('',true)
