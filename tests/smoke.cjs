@@ -23,8 +23,8 @@ const fs=require('node:fs')
  // Simulate a save written before the guide preference existed.
  await p.evaluate(()=>localStorage.removeItem('dawn.career.v1.guide'))
  await p.reload()
- const seen=new Set()
- for(let n=0;n<700;n++){
+ const seen=new Set(),formats=new Map()
+ for(let n=0;n<1200;n++){
   const s=await read(),k=s.phase+s.tab
   if(s.week===2&&s.phase==='总部'&&s.tab===0)await p.screenshot({path:'output/新对手.png'})
   assert(s.cash>=0&&s.energy>=0)
@@ -38,7 +38,7 @@ const fs=require('node:fs')
    assert(width<575,s.guide.join(' '))
   }else assert.equal(s.guide,null)
   if(!seen.has(k)){seen.add(k);await p.screenshot({path:'output/'+k+'.png'})}
-  if(s.phase==='冠军'){console.log('champion',s.week,seen);break}
+  if(s.phase==='冠军'){console.log('champion',s.week,formats);break}
   if(s.phase==='组队')await click('签约')
   else if(s.phase==='总部'){
    if(s.week===1&&s.base[0]===0){await click('基地建设');await click('升级');await click('赛程战绩');await click('阵容训练');continue}
@@ -62,8 +62,10 @@ const fs=require('node:fs')
    }
    if(result.auto!=null){
     assert.deepEqual(result.score,s.score)
-    if(s.week===1&&!s.rounds.length)await p.reload()
-    await p.waitForFunction(()=>window.render_game_to_text&&JSON.parse(window.render_game_to_text()).rounds.length>=2)
+    if(s.week===1&&!s.rounds.length){
+     await p.reload()
+     await p.waitForFunction(()=>window.render_game_to_text&&JSON.parse(window.render_game_to_text()).rounds.length>=2)
+    }else await p.evaluate(()=>window.advanceTime(2000))
    }
    await p.evaluate(()=>window.advanceTime(2000))
   }else if(s.phase==='局间'){
@@ -77,6 +79,10 @@ const fs=require('node:fs')
    assert.deepEqual(draft.score,s.score)
   }else if(s.phase==='战报'){
    console.log(s.week,s.tier,s.score)
+   const bestOf=[1,3,3,5,5][s.tier]
+   formats.set(s.tier,bestOf)
+   assert.equal(s.series?.bestOf??1,bestOf)
+   assert.equal(Math.max(...s.score),(bestOf+1)/2)
    assert.equal(s.log[0].rival,s.opponent)
    if(!s.tier){
     assert(s.core.includes(0))
@@ -98,6 +104,8 @@ const fs=require('node:fs')
     assert.equal(upcoming.week,s.week+1)
     assert.equal(upcoming.opponent===s.opponent,s.score[0]<s.score[1])
    }
+  }else if(s.phase==='英雄禁用'&&s.tier>=3){
+   await click('按推荐')
   }else if(s.phase==='英雄选择'&&s.week===2){
    await click('按专长');assert.equal((await read()).picks.length,5)
   }else{
@@ -106,6 +114,12 @@ const fs=require('node:fs')
   }
  }
  assert.equal((await read()).phase,'冠军')
+ assert.deepEqual([...formats.values()],[1,3,3,5,5])
+ await p.reload()
+ const champion=await read()
+ assert.equal(champion.phase,'冠军')
+ assert.equal(champion.log[0].bestOf,5)
+ assert.deepEqual(champion.buttons.map(b=>b[0]),['全屏','重开','教练引导'])
  await click('重开');await click('重新组队');assert.equal((await read()).cash,2200)
  assert.deepEqual(errors,[])
  }finally{await browser.close()}

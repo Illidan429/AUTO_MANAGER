@@ -10,10 +10,12 @@
 
 ~~~sh
 npm ci
-node build.cjs
+node tools/build.cjs
 ~~~
 
 已有可玩版本时，按[交付检查](docs/REPOSITORY.md)先构建候选包。游戏本身不需要模型密钥。
+
+在根目录执行 npm test 检查仓库和比赛规则。npm run smoke 可用 Edge 复测开发入口，离线包验证步骤见[交付检查](docs/REPOSITORY.md)。
 
 ## 项目入口
 

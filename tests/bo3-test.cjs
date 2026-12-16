@@ -2,7 +2,7 @@ const assert=require('node:assert/strict')
 const fs=require('node:fs')
 const {pathToFileURL}=require('node:url')
 const {fresh,restore,prospect,start,veto,chooseMap,ban,pick,round,nextMap,next,settleWeek,heroes}=require('node:vm').runInThisContext(
- fs.readFileSync('career.js','utf8')+';({fresh,restore,prospect,start,veto,chooseMap,ban,pick,round,nextMap,next,settleWeek,heroes})')
+ fs.readFileSync('src/career.js','utf8')+';({fresh,restore,prospect,start,veto,chooseMap,ban,pick,round,nextMap,next,settleWeek,heroes})')
 
 const reload=s=>restore(JSON.parse(JSON.stringify(s)))
 const account=s=>({week:s.week,tier:s.tier,energy:s.energy,cash:s.cash,wins:s.wins,log:s.log,roster:s.roster})
@@ -80,8 +80,7 @@ for(let banned=0;banned<4;banned++)for(let first=0;first<4;first++)if(first!==ba
 }
 assert.deepEqual(results,new Set(['2:0','2:1','1:2','0:2']))
 const legacy=city()
-legacy.tier=2;start(legacy);legacy.tier=1
-delete legacy.series
+Object.assign(legacy,{phase:'地图禁用',pool:[0,1,2,3],score:[0,0],rounds:[],picks:[],foes:[],core:null,auto:null})
 veto(legacy,0);chooseMap(legacy,legacy.pool[0]);ban(legacy,14)
 let resumed=reload(legacy)
 for(const h of [0,1,0,1,1])pick(resumed,h)
@@ -91,7 +90,7 @@ while(resumed.phase==='指挥')round(resumed,2)
 assert.equal(Math.max(...resumed.score),3)
 assert.deepEqual(reload(resumed),resumed)
 next(resumed);start(resumed)
-assert.deepEqual(resumed.series,{maps:[],results:[]})
+assert.deepEqual(resumed.series,{bestOf:3,maps:[],results:[]})
 console.log('324 BO3 series and a legacy city save passed')
 
 async function playOffline(file){

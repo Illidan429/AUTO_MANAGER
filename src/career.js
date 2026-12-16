@@ -2,8 +2,8 @@ const leagues=['网吧挑战杯','城市公开赛','全国职业联赛','洲际�
 const rivals=['蓝鲸','星轨','烬火','极夜','银狐','白塔','北境','裂空','红隼','雷鸣']
 const roles=['先锋','斗士','远射','法师','治疗']
 const tactics=['抱团强开','分线推进','拉扯消耗']
-const maps=['熔岩祭坛','浮空群岛','月影神殿','赤砂古城']
-const objectives=['抢占祭坛召唤炎灵','分兵占领两座空港','守住月井持续汲能','争夺古城中央的战旗']
+const maps=['熔岩祭坛','浮空群岛','月影神殿','赤砂古城','白霜矿谷','沉灯水巷','雷鸣观台']
+const objectives=['抢占祭坛召唤炎灵','分兵占领两座空港','守住月井持续汲能','争夺古城中央的战旗','分路夺取两座矿井','护送浮灯穿过水道','争夺观台释放雷暴']
 const heroes=[['铁卫','岚骑','霜盾'],['狂狮','牧狼','影刃'],['火羽','猎鹰','弦月'],['雷君','星术','雪女'],['晨钟','灵鹿','潮歌']]
 const names='白昼 北辰 小满 迟雨 松烟 七月 青鹿 星河 牧野 初雪 飞鸟 长风 竹青 眠冬 阿洛 江潮 海盐 远山 橘子 夏末 流萤 微光 凌云 南星 云雀'.split(' ')
 function fresh(){
@@ -32,11 +32,16 @@ const victory=s=>s.score[0]>s.score[1]
 const eventName=(s,i)=>['开局抢线',objectives[s.map],'争夺首领','高地对峙','决战突袭'][i]
 const focusAt=(s,i)=>[1,s.map%3,0,2,s.map%3][i]
 const impact=[28,40,36,44,100]
+const leagueBestOf=[1,3,3,5,5]
+const seriesBestOf=s=>s.series.bestOf??3
+const matchFormat=s=>s.series?'BO'+seriesBestOf(s):s.core?'BO1':'旧赛制'
+const matchTarget=s=>s.series?(seriesBestOf(s)+1)/2:s.core?1:3
 function start(s){
- s.series=s.tier===1?{maps:[],results:[]}:null
+ const bestOf=leagueBestOf[s.tier]
+ s.series=bestOf>1?{bestOf,maps:[],results:[]}:null
  resetMap(s)
  s.phase='地图禁用'
- s.pool=maps.map((_,i)=>i)
+ s.pool=maps.slice(0,bestOf===5?7:4).map((_,i)=>i)
  s.score=[0,0]
  delete s.aiBan
 }
@@ -51,7 +56,7 @@ function resetMap(s){
 function veto(s,m){
  if(s.phase!=='地图禁用'||!s.pool.includes(m))return
  const pool=s.pool.filter(x=>x!==m)
- if(s.series){
+ if(s.series&&seriesBestOf(s)===3){
   s.pool=pool;s.phase='地图选择'
   return
  }
@@ -64,7 +69,7 @@ function chooseMap(s,m){
  if(s.series){
   const remaining=s.pool.filter(x=>x!==m)
   const second=remaining.find(x=>x%3===style(s))??remaining[0]
-  s.series.maps=[m,second,remaining.find(x=>x!==second)]
+  s.series.maps=[m,second,...remaining.filter(x=>x!==second)]
  }
  s.map=m;s.phase='英雄禁用'
 }
@@ -88,6 +93,18 @@ function pick(s,h){
  s.foes.push(choices.includes(style(s))?style(s):choices[0]??-1)
  s.picks.push(h)
  if(i===4)s.phase='指挥'
+}
+function autoPick(s){
+ while(s.phase==='英雄选择'){
+  const i=s.picks.length
+  pick(s,[s.roster[i].style,s.map%3,0,1,2].find(h=>![s.ban,s.aiBanHero].includes(i*3+h)))
+ }
+}
+function quickDraft(s){
+ if(s.phase!=='英雄禁用')return
+ const preferred=style(s),slot=s.roster.findIndex(p=>p.style!==preferred)
+ ban(s,slot<0?(preferred+1)%3:slot*3+preferred)
+ autoPick(s)
 }
 function round(s,t){
  if(s.phase!=='指挥')return
@@ -117,7 +134,7 @@ function round(s,t){
  if(s.series){
   const {map,ban,aiBanHero,picks,foes,core,rounds}=s
   s.series.results.push({map,ban,aiBanHero,picks,foes,core,rounds})
-  if(s.score[winner]<2){
+  if(s.score[winner]<matchTarget(s)){
    s.phase='局间'
    return
   }
@@ -125,15 +142,14 @@ function round(s,t){
  settleWeek(s)
 }
 function settleWeek(s){
- const target=s.series?2:s.core?1:3
- if(s.phase!=='指挥'||Math.max(...s.score)!==target)return
+ if(s.phase!=='指挥'||Math.max(...s.score)!==matchTarget(s))return
  const won=victory(s)
  const prize=(won?850:240)+s.tier*120
  const income=560+s.base[1]*180+prize-wage(s)
  s.cash+=income
  const growth=s.roster.map(p=>grow(p,won?1:2))
  const mapsPlayed=s.series?.results.map(({map,core})=>({map,core}))
- s.log.unshift({rival:rivals[s.tier*2+s.wins],week:s.week,tier:s.tier,score:s.score,...(mapsPlayed?{mapsPlayed}:s.core?{map:s.map,core:s.core}:{}),income,growth,prize})
+ s.log.unshift({rival:rivals[s.tier*2+s.wins],week:s.week,tier:s.tier,score:s.score,...(mapsPlayed?{bestOf:seriesBestOf(s),mapsPlayed}:s.core?{map:s.map,core:s.core}:{}),income,growth,prize})
  s.log.length=Math.min(20,s.log.length)
  if(won)s.wins++
  s.phase='战报'

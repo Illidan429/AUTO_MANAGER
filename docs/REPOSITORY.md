@@ -13,11 +13,11 @@
 首次检出先运行 npm ci。下列 PowerShell 命令使用独立候选路径，避免覆盖正在试玩的文件。缺少 Edge 时注明未完成浏览器验收。
 
 ~~~powershell
-node tools/check-repo.cjs
-node bo1-test.cjs
+npm test
 New-Item -ItemType Directory -Force output | Out-Null
-node build.cjs output/candidate.html
-node smoke.cjs output/candidate.html
+node tools/build.cjs output/candidate.html
+node tests/bo3-test.cjs output/candidate.html
+node tests/smoke.cjs output/candidate.html
 git diff --cached --check
 git diff --cached --stat
 ~~~

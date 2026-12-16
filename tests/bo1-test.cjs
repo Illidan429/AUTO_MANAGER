@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict')
 const {fresh,restore,prospect,start,ban,pick,round,settleWeek,next}=require('node:vm').runInThisContext(
- require('node:fs').readFileSync('career.js','utf8')+';({fresh,restore,prospect,start,ban,pick,round,settleWeek,next})')
+ require('node:fs').readFileSync('src/career.js','utf8')+';({fresh,restore,prospect,start,ban,pick,round,settleWeek,next})')
 const reload=s=>restore(JSON.parse(JSON.stringify(s)))
 function draft(map=0,h=0){
  const s=fresh()

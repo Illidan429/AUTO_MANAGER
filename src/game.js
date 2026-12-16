@@ -25,8 +25,8 @@ function advice(){
    '免费训练还剩 '+s.energy+' 次，不能留到下周。'+(!s.base[0]&&s.cash>=700?'也可先去「基地建设」升级训练室。':'转会和建设都可以以后再做。')]
   return [1,'准备就绪，点击「进入周六比赛」',s.energy?'全员已达上限，之后可通过转会补强。':'训练次数已用完，下周会恢复。','接下来先禁选地图，再挑英雄，最后由你指挥关键攻防。']
  }
- if(phase==='地图禁用')return [2,'先禁掉对手擅长的地图','禁用后双方都不能选。'+rival()+'偏好'+tactics[style(s)]+'，可以禁掉金色标记的地图。',s.series?'三张地图各打一次，先赢两图即结束整场。':'对手随后也会禁一张，剩下两张由你选。']
- if(phase==='地图选择')return [2,s.series?'选一张适合队员的首图':'选一张适合队员的地图','地图目标与决战中，使用优势战术可获得 5 点目标分。',s.series?'对手从余下两图中选第二图，最后一张留作决胜图。':'卡片上的人数代表擅长该战术的队员数，人数越多越容易搭配。']
+ if(phase==='地图禁用')return [2,'先禁掉对手擅长的地图','禁用后双方都不能选。'+rival()+'偏好'+tactics[style(s)]+'，可以禁掉金色标记的地图。',mapInstructions(true)]
+ if(phase==='地图选择')return [2,s.series?'选一张适合队员的首图':'选一张适合队员的地图','地图目标与决战中，使用优势战术可获得 5 点目标分。',mapInstructions(false)]
  if(phase==='英雄禁用'){
   const j=style(s),i=s.roster.findIndex(p=>p.style!==j)
   return [3,i<0?'点一个英雄，禁止双方使用':'建议禁用'+heroes[i][j]+'，限制对手的'+tactics[j],
@@ -35,7 +35,7 @@ function advice(){
  }
  if(phase==='英雄选择')return [3,'为'+s.roster[s.picks.length].name+'选英雄  ·  '+(s.picks.length+1)+' / 5',
   '英雄符合选手专长，每次交锋阵容 +1。符合当前战术，再加 1。','专长被禁时，可以围绕地图优势「'+tactics[s.map%3]+'」选人。对手会跟选同位置。']
- if(phase==='指挥'&&s.core)return [4,s.series?'城市赛 BO3':'网吧赛 BO1',s.series?'击破对方核心拿下一图，先赢两图赢下整场。':'击破对方核心即获胜。','前两次指挥各覆盖两次交锋。']
+ if(phase==='指挥'&&s.core)return [4,leagues[s.tier]+' '+matchFormat(s),s.series?'击破对方核心拿下一图，先赢 '+matchTarget(s)+' 图赢下整场。':'击破对方核心即获胜。','前两次指挥各覆盖两次交锋。']
  if(phase==='指挥')return [4,'第 '+(s.rounds.length+1)+' 局  ·  先赢 3 局拿下本场',
   '点战术后自动播报。金色选项目标 +5，克制对手 +6，每名适配英雄 +1。',
   '双方分数相减，合计 ≥ 0 就赢。对手偏好'+tactics[style(s)]+'，但可能变招。']
@@ -176,39 +176,45 @@ function home(){
  })
  if(tab===3)history()
  calendar()
- button(885,610,343,58,'进入周六比赛  ·  '+rival()+(['  BO1','  BO3'][s.tier]??''),()=>start(s),!guided()||!s.energy||!weakest()||tab!==0)
+ button(885,610,343,58,'进入周六比赛  ·  '+rival()+'  BO'+leagueBestOf[s.tier],()=>start(s),!guided()||!s.energy||!weakest()||tab!==0)
 }
 function history(){
  label(50,342,leagues.join('    ›    '),21,gold)
  if(!s.log.length)label(50,405,'首战尚未开始。每级累计两胜即可晋级，晋级奖金 ¥1,200。')
  s.log.slice(0,5).forEach((a,i)=>{
-  const format=a.mapsPlayed?'BO3':a.core?'BO1 '+maps[a.map]:''
+  const format=a.mapsPlayed?'BO'+(a.bestOf??3):a.core?'BO1 '+maps[a.map]:'旧赛制'
   label(50,391+43*i,'第 '+a.week+' 周      '+leagues[a.tier]+'    对阵 '+opponent(a)+'    '+format+'    '+a.score.join(' : ')+'      净收入 ¥'+a.income+'      全队成长 +'+a.growth.reduce((x,y)=>x+y),20,victory(a)?mint:red)
  })
+}
+function mapInstructions(first){
+ if(!s.series)return first?'双方各禁一张地图，你先禁。':'对手禁用了'+maps[s.aiBan]+'，从剩余两张中选出战场。'
+ if(seriesBestOf(s)===3)return first?'从四张图中禁用一张，留下 BO3 的三张地图。':'你选首图，对手选第二图，余下一张留作决胜图。'
+ return first?'七张图中双方各禁一张，留下 BO5 的五张地图。':'对手禁用'+maps[s.aiBan]+'。你选首图，对手选第二图，剩余地图按图池顺序出战。'
 }
 function match(){
  const phase=s.phase
  const hero=id=>heroes[Math.floor(id/3)][id%3]
  const mapPhase=phase.startsWith('地图')
- label(50,284,phase+(s.series?' · BO3':s.core?' · BO1':'')+(mapPhase||s.series?'':'    /    '+maps[s.map]),24,gold)
+ const long=s.series&&seriesBestOf(s)===5
+ label(50,284,phase+' · '+matchFormat(s)+(mapPhase||s.series?'':'    /    '+maps[s.map]),24,gold)
  if(s.series&&!mapPhase)seriesStrip(251)
  if(mapPhase){
   const first=phase==='地图禁用'
-  const instructions=s.series
-   ?first?'从四张图中禁用一张，留下 BO3 的三张地图。':'你选首图，对手选第二图，余下一张留作决胜图。'
-   :first?'双方各禁一张地图，你先禁。':'对手禁用了'+maps[s.aiBan]+'，从剩余两张中选出战场。'
-  label(340,285,instructions,18,muted)
+  label(340,285,mapInstructions(first),18,muted)
   s.pool.forEach((m,i)=>{
-   const x=50+298*i
-   rect(x,333,282,280,'#12263c')
-   label(x+24,378,maps[m],26,white,'left',true)
-   label(x+24,433,objectives[m],18,muted)
-   label(x+24,480,'优势战术   '+tactics[m%3],19,mint)
-   if(!first)label(x+24,510,s.roster.filter(p=>p.style===m%3).length+' 名队员擅长',16,muted)
-   button(x+20,533,242,55,first?'禁用':s.series?'选定首图':'选定',()=>first?veto(s,m):chooseMap(s,m),!first||guided()&&m%3===style(s))
+   const x=50+298*(i%4), y=long?318+176*Math.floor(i/4):333
+   const fit=s.roster.filter(p=>p.style===m%3).length
+   const action=first?'禁用':s.series?'选定首图':'选定'
+   rect(x,y,282,long?162:280,'#12263c')
+   label(x+24,y+(long?26:45),maps[m],long?23:26,white,'left',true)
+   label(x+24,y+(long?56:100),objectives[m],18,muted)
+   label(x+24,y+(long?87:147),'优势战术   '+tactics[m%3]+(long&&!first?'  ·  '+fit+' 人擅长':''),long?16:19,mint)
+   if(!long&&!first)label(x+24,y+177,fit+' 名队员擅长',16,muted)
+   button(x+20,y+(long?110:200),242,long?36:55,action,()=>first?veto(s,m):chooseMap(s,m),!first||guided()&&m%3===style(s))
   })
  }else if(phase==='英雄禁用'){
   label(340,285,'双方各禁一名英雄。优先限制对手偏好的战术。',18,muted)
+  if(long)button(931,267,294,40,'按推荐完成本图禁选',()=>quickDraft(s))
   tactics.forEach((v,j)=>label(385+j*325,341,v,19,j===style(s)?red:mint,'center'))
   heroes.forEach((row,i)=>{
    label(50,394+i*58,roles[i],19)
@@ -217,7 +223,7 @@ function match(){
  }else if(phase==='英雄选择'){
   const i=s.picks.length,p=s.roster[i]
   label(390,284,'我方禁用 '+hero(s.ban)+'     /     对手禁用 '+hero(s.aiBanHero),18,red)
-  button(913,327,312,53,'按专长补齐剩余阵容',autoPick)
+  button(913,327,312,53,'按专长补齐剩余阵容',()=>autoPick(s))
   label(50,356,roles[i]+'    '+p.name+'     ·     擅长 '+tactics[p.style],24)
   heroes[i].forEach((v,j)=>{
    const x=50+j*398,ok=![s.ban,s.aiBanHero].includes(i*3+j)
@@ -240,8 +246,12 @@ new Phaser.Game({type:Phaser.CANVAS,width:1280,height:720,scale:{mode:Phaser.Sca
   const b=hit(p),k=b?b.x+','+b.y:''
   if(hover!==k){hover=k;this.input.setDefaultCursor(b?'pointer':'default');draw()}
  })
+ let lastPress
  this.input.on('pointerdown',p=>{
   const b=hit(p);if(!b||!p.leftButtonDown())return
+  const now=performance.now()
+  if(lastPress&&s.phase!==lastPress.phase&&now-lastPress.time<350&&Math.hypot(p.x-lastPress.x,p.y-lastPress.y)<8)return
+  lastPress={phase:s.phase,time:now,x:p.x,y:p.y}
   msg='';b.fn();localStorage.setItem(key,JSON.stringify(s));draw()
  })
  draw()

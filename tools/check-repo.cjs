@@ -5,6 +5,12 @@ process.chdir(require('node:path').resolve(__dirname, '..'))
 const git = (...args) => execFileSync('git', args, {encoding:'utf8'})
 const files = new Set(git('ls-files','-z').split('\0').filter(Boolean))
 const errors = []
+for(const file of files){
+ if(/^[^/]+\.c?js$/.test(file))errors.push('Place scripts in src, tests or tools: '+file)
+}
+for(const [,script] of fs.readFileSync('index.html','utf8').matchAll(/<script src="([^"]+)"/g)){
+ if(!script.startsWith('node_modules/')&&!files.has(script))errors.push('Missing entry script '+script)
+}
 const index = 'docs/README.md'
 const required = ['AGENTS.md','README.md',index,'docs/STATUS.md','docs/ROADMAP.md',
  'docs/ARCHITECTURE.md','docs/DECISIONS.md','docs/REPOSITORY.md','docs/CHANGELOG.md','docs/DISPATCH.md']
