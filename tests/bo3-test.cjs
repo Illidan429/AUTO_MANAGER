@@ -1,11 +1,11 @@
 const assert=require('node:assert/strict')
 const fs=require('node:fs')
 const {pathToFileURL}=require('node:url')
-const {fresh,restore,prospect,start,veto,chooseMap,ban,pick,round,nextMap,next,settleWeek,heroes}=require('node:vm').runInThisContext(
- fs.readFileSync('src/career.js','utf8')+';({fresh,restore,prospect,start,veto,chooseMap,ban,pick,round,nextMap,next,settleWeek,heroes})')
+const {fresh,restore,prospect,start,veto,chooseMap,ban,pick,round,nextMap,next,settleWeek,heroes,wage}=require('node:vm').runInThisContext(
+ fs.readFileSync('src/career.js','utf8')+';({fresh,restore,prospect,start,veto,chooseMap,ban,pick,round,nextMap,next,settleWeek,heroes,wage})')
 
 const reload=s=>restore(JSON.parse(JSON.stringify(s)))
-const account=s=>({week:s.week,tier:s.tier,energy:s.energy,cash:s.cash,wins:s.wins,log:s.log,roster:s.roster})
+const account=s=>({week:s.week,tier:s.tier,energy:s.energy,cash:s.cash,wins:s.wins,log:s.log,roster:s.roster,reserve:s.reserve})
 function city(){
  const s={...fresh(),tier:1,week:5,phase:'总部'}
  s.roster=Array.from({length:5},(_,i)=>({...prospect(s,i,0),skill:54}))
@@ -16,7 +16,7 @@ function assertSeries(s,before){
  assert.equal(s.phase,'战报')
  assert.equal(s.week,before.week)
  assert.equal(s.wins,before.wins+won)
- assert.equal(s.cash,before.cash+560-275+prize)
+ assert.equal(s.cash,before.cash+560-wage(before)+prize)
  assert.equal(results.length,s.score[0]+s.score[1])
  assert.equal(s.log.length,before.log.length+1)
  assert.deepEqual(s.log[0].mapsPlayed,results.map(({map,core})=>({map,core})))
@@ -115,9 +115,9 @@ async function playOffline(file){
     await p.mouse.click(button[1],button[2])
     return button.slice(1)
    }
-   const before=account(city())
+   const seed=restore(city()),before=account(seed)
    await p.goto(pathToFileURL(file).href)
-   await p.evaluate(s=>localStorage.setItem('dawn.career.v1',JSON.stringify(s)),city())
+   await p.evaluate(s=>localStorage.setItem('dawn.career.v1',JSON.stringify(s)),seed)
    await p.reload()
    await click('进入周六比赛')
    await click('禁用')

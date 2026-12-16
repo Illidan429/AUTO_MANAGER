@@ -1,11 +1,11 @@
 const assert=require('node:assert/strict')
 const fs=require('node:fs')
 const {pathToFileURL}=require('node:url')
-const {fresh,restore,prospect,start,veto,chooseMap,quickDraft,round,settleWeek,nextMap,next,style,maps}=require('node:vm').runInThisContext(
- fs.readFileSync('src/career.js','utf8')+';({fresh,restore,prospect,start,veto,chooseMap,quickDraft,round,settleWeek,nextMap,next,style,maps})')
+const {fresh,restore,prospect,start,veto,chooseMap,quickDraft,round,settleWeek,nextMap,next,style,maps,wage}=require('node:vm').runInThisContext(
+ fs.readFileSync('src/career.js','utf8')+';({fresh,restore,prospect,start,veto,chooseMap,quickDraft,round,settleWeek,nextMap,next,style,maps,wage})')
 
 const reload=s=>restore(JSON.parse(JSON.stringify(s)))
-const accounts=s=>({week:s.week,tier:s.tier,energy:s.energy,cash:s.cash,wins:s.wins,log:s.log,roster:s.roster})
+const accounts=s=>({week:s.week,tier:s.tier,energy:s.energy,cash:s.cash,wins:s.wins,log:s.log,roster:s.roster,reserve:s.reserve})
 function career(tier){
  const s={...fresh(),tier,week:1+tier*4,phase:'总部'}
  s.roster=Array.from({length:5},(_,i)=>({...prospect(s,i,0),skill:83,cap:99}))
@@ -27,7 +27,7 @@ function assertSettlement(s,before){
  assert.equal(s.tier,before.tier)
  assert.equal(s.energy,before.energy)
  assert.equal(s.wins,before.wins+won)
- assert.equal(s.cash,before.cash+560-275+prize)
+ assert.equal(s.cash,before.cash+560-wage(before)+prize)
  assert.equal(s.log.length,before.log.length+1)
  assert.deepEqual(s.log[0].mapsPlayed,matches.map(({map,core})=>({map,core})))
  assert.equal(s.log[0].bestOf,s.series.bestOf)
@@ -135,7 +135,7 @@ async function playOffline(file){
  const {chromium}=require('playwright-core')
  const browser=await chromium.launch({channel:'msedge'})
  try{
-  for(const [tactics,score] of [[[1,0,1],[3,0]],[[1,0,0,0,1],[3,2]],[[1,0,0,0,0],[2,3]]]){
+  for(const [tactics,score] of [[[1,1,1],[3,0]],[[1,1,0,0,1],[3,2]],[[0,1,0,0,0],[2,3]]]){
    const p=await browser.newPage({offline:true}),errors=[]
    p.on('pageerror',error=>errors.push(error))
    const state=()=>p.evaluate(()=>JSON.parse(window.render_game_to_text()))
@@ -150,7 +150,7 @@ async function playOffline(file){
     await p.mouse.click(x,y)
     if(twice)await p.mouse.click(x,y)
    }
-   const seed=career(4),before=accounts(seed)
+   const seed=restore(career(4)),before=accounts(seed)
    await p.goto(pathToFileURL(file).href)
    await p.evaluate(seed=>localStorage.setItem('dawn.career.v1',JSON.stringify(seed)),seed)
    await p.reload()

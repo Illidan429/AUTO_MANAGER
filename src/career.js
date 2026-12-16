@@ -14,10 +14,35 @@ function prospect(s,i,b){
  const skill=43+s.tier*9+(s.week+i*3)%5+b*6
  return {name:names[k],skill,cap:Math.min(99,skill+(b?10:24)),style:(s.week+i+b)%3,fee:b?650+s.tier*130:180,wage:b?110:55}
 }
-const avg=s=>Math.floor(s.roster.reduce((a,p)=>a+p.skill,0)/5)
-const wage=s=>s.roster.reduce((a,p)=>a+p.wage,0)
+const fighterSlot=1
+const starters=s=>s.matchLineup??s.roster
+const avg=s=>Math.floor(starters(s).reduce((a,p)=>a+p.skill,0)/5)
+const wage=s=>s.roster.reduce((a,p)=>a+p.wage,s.reserve?.wage??0)
 const enemy=s=>49+s.tier*10+matchWins(s)*3
 const style=s=>(s.week+s.tier)%3
+const drillLevel=p=>p.drills??0
+const trainingGain=(s,p)=>Math.min(p.cap-p.skill,3+s.base[0])
+function enterClub(s){
+ s.phase='总部'
+ if(s.reserve)return
+ const p=s.roster[fighterSlot],skill=Math.max(1,p.skill-5)
+ s.reserve={name:'逐溪',skill,cap:Math.min(99,skill+24),style:1,wage:35,quickClear:true}
+}
+function swapFighter(s){
+ if(s.phase!=='总部'||!s.reserve)return
+ const previous=s.roster[fighterSlot]
+ s.roster[fighterSlot]=s.reserve
+ s.reserve=previous
+}
+function train(s,p){
+ if(s.phase!=='总部'||!s.energy||!(s.roster.includes(p)||s.reserve===p))return 0
+ const gain=trainingGain(s,p)
+ if(gain<=0)return 0
+ grow(p,gain)
+ if(p===s.roster[fighterSlot]||p===s.reserve)p.drills=Math.min(3,drillLevel(p)+1)
+ s.energy--
+ return gain
+}
 function grow(p,n){
  const old=p.skill
  p.skill=Math.min(p.cap,p.skill+n)
@@ -26,6 +51,7 @@ function grow(p,n){
 function restore(s){
  // A 0.2 map already in play keeps its original rules through settlement.
  if(!s.tier && (s.phase.startsWith('地图')||s.phase.startsWith('英雄')))s.core=[100,100]
+ if(s.phase==='总部')enterClub(s)
  return s
 }
 const victory=s=>s.score[0]>s.score[1]
@@ -37,7 +63,9 @@ const seriesBestOf=s=>s.series.bestOf??3
 const matchFormat=s=>s.series?'BO'+seriesBestOf(s):s.core?'BO1':'旧赛制'
 const matchTarget=s=>s.series?(seriesBestOf(s)+1)/2:s.core?1:3
 function start(s){
+ if(s.phase!=='总部'&&s.phase!=='组队')return
  const bestOf=leagueBestOf[s.tier]
+ if(s.reserve)s.matchLineup=s.roster.map(p=>({...p}))
  s.series=bestOf>1?{bestOf,maps:[],results:[]}:null
  resetMap(s)
  s.phase='地图禁用'
@@ -61,7 +89,8 @@ function veto(s,m){
   return
  }
  const target=pool.find(x=>x%3===style(s))??pool[0]
- s.aiBan=pool.filter(x=>x!==target).sort((a,b)=>s.roster.filter(p=>p.style===b%3).length-s.roster.filter(p=>p.style===a%3).length)[0]
+ const lineup=starters(s)
+ s.aiBan=pool.filter(x=>x!==target).sort((a,b)=>lineup.filter(p=>p.style===b%3).length-lineup.filter(p=>p.style===a%3).length)[0]
  s.pool=pool.filter(x=>x!==s.aiBan);s.phase='地图选择'
 }
 function chooseMap(s,m){
@@ -82,7 +111,7 @@ function nextMap(s){
 function ban(s,i){
  if(s.phase!=='英雄禁用')return
  s.ban=i
- s.aiBanHero=s.roster.map((p,j)=>j*3+p.style).find(x=>Math.floor(x/3)!==Math.floor(i/3))
+ s.aiBanHero=starters(s).map((p,j)=>j*3+p.style).find(x=>Math.floor(x/3)!==Math.floor(i/3))
  s.phase='英雄选择'
 }
 function pick(s,h){
@@ -97,26 +126,38 @@ function pick(s,h){
 function autoPick(s){
  while(s.phase==='英雄选择'){
   const i=s.picks.length
-  pick(s,[s.roster[i].style,s.map%3,0,1,2].find(h=>![s.ban,s.aiBanHero].includes(i*3+h)))
+  pick(s,[starters(s)[i].style,s.map%3,0,1,2].find(h=>![s.ban,s.aiBanHero].includes(i*3+h)))
  }
 }
 function quickDraft(s){
  if(s.phase!=='英雄禁用')return
- const preferred=style(s),slot=s.roster.findIndex(p=>p.style!==preferred)
+ const preferred=style(s),slot=starters(s).findIndex(p=>p.style!==preferred)
  ban(s,slot<0?(preferred+1)%3:slot*3+preferred)
  autoPick(s)
+}
+const contestDeadline=(split,ai)=>(split?11:8)-Number(ai===0)
+function fighterAction(s,t,ai){
+ const p=s.matchLineup[fighterSlot],hero=s.picks[fighterSlot],matched=hero===p.style
+ const split=t===1,drills=drillLevel(p),travel=split?3:0
+ const specialty=split===Boolean(p.quickClear)
+ const setup=Math.max(2,(split?12:9)+Math.floor((enemy(s)-p.skill)/5)-2*Number(specialty)-Number(matched)-drills)
+ const deadline=contestDeadline(split,ai)
+ const points=setup+travel>deadline?-2:(split?3:4)
+ return {name:p.name,hero,split,setup,travel,deadline,matched,drills,points}
 }
 function round(s,t){
  if(s.phase!=='指挥')return
  const r=s.rounds.length, focus=focusAt(s,r)
  const ai=(style(s)+(r===2?1:0))%3
  const counter=t===ai?0:(t+2)%3===ai?6:-6
- const fit=s.picks.reduce((a,h,i)=>a+(h===t?1:0)+(h===s.roster[i].style?1:0)-(s.foes[i]===ai?1:0)+(s.foes[i]<0?2:0),0)
+ const lineup=starters(s)
+ const fit=s.picks.reduce((a,h,i)=>a+(h===t?1:0)+(h===lineup[i].style?1:0)-(s.foes[i]===ai?1:0)+(s.foes[i]<0?2:0),0)
  s.seed=s.seed*16807%2147483647
  const luck=Math.floor(s.seed/2147483647*19)-9
  const objective=(t===focus?5:0)-(ai===focus?5:0)
- const gap=avg(s)-enemy(s)+fit+counter+objective+luck
- const event={t,ai,fit,counter,objective,luck,gap}
+ const field=s.matchLineup&&r===1&&t!==2?fighterAction(s,t,ai):null
+ const gap=avg(s)-enemy(s)+fit+counter+objective+luck+(field?.points??0)
+ const event={t,ai,fit,counter,objective,luck,gap,...(field?{field}:{})}
  s.rounds.push(event)
  const winner=gap>=0?0:1
  if(s.core){
@@ -149,7 +190,8 @@ function settleWeek(s){
  s.cash+=income
  const growth=s.roster.map(p=>grow(p,won?1:2))
  const mapsPlayed=s.series?.results.map(({map,core})=>({map,core}))
- s.log.unshift({rival:rivals[s.tier*2+s.wins],week:s.week,tier:s.tier,score:s.score,...(mapsPlayed?{bestOf:seriesBestOf(s),mapsPlayed}:s.core?{map:s.map,core:s.core}:{}),income,growth,prize})
+ const field=(s.series?.results??[s]).flatMap(m=>m.rounds.filter(r=>r.field).map(r=>({...r.field,map:m.map}))).sort((a,b)=>b.points-a.points)[0]
+ s.log.unshift({rival:rivals[s.tier*2+s.wins],week:s.week,tier:s.tier,score:s.score,...(mapsPlayed?{bestOf:seriesBestOf(s),mapsPlayed}:s.core?{map:s.map,core:s.core}:{}),income,growth,prize,...(field?{field}:{})})
  s.log.length=Math.min(20,s.log.length)
  if(won)s.wins++
  s.phase='战报'
@@ -160,7 +202,8 @@ function next(s){
   if(s.tier===4){s.phase='冠军';return}
   s.tier++;s.wins=0;s.cash+=1200
  }
- s.week++;s.energy=2+s.base[2];s.phase='总部'
+ s.week++;s.energy=2+s.base[2];delete s.matchLineup
+ enterClub(s)
 }
 
 function matchWins(s){return s.wins-Number(s.phase==="战报"&&victory(s))}
