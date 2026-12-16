@@ -58,15 +58,25 @@ const fs=require('node:fs')
    assert.deepEqual((await state()).score,result.score)
    if(s.week===1){
     await p.screenshot({path:'output/局间'+result.rounds.length+'.png'})
-    if(!s.rounds.length)await p.waitForFunction(()=>!JSON.parse(window.render_game_to_text()).reveal)
+    assert(s.core)
+   }
+   if(result.auto!=null){
+    assert.deepEqual(result.score,[0,0])
+    if(s.week===1&&!s.rounds.length)await p.reload()
+    await p.waitForFunction(()=>window.render_game_to_text&&JSON.parse(window.render_game_to_text()).rounds.length>=2)
    }
    await p.evaluate(()=>window.advanceTime(2000))
   }else if(s.phase==='战报'){
    console.log(s.week,s.tier,s.score)
    assert.equal(s.log[0].rival,s.opponent)
+   if(!s.tier){
+    assert(s.core.includes(0))
+    assert.equal(Math.max(...s.score),1)
+   }
    if(s.week===1){
-    await click('逐局复盘');assert((await read()).detail)
-    await click('返回结算');await p.reload();assert.deepEqual((await read()).log,s.log)
+    await click('攻防复盘');assert((await read()).detail);await p.screenshot({path:'output/攻防复盘.png'})
+    await click('返回结算');await p.reload();const restored=await read()
+    for(const field of ['log','cash','roster','wins','core','score'])assert.deepEqual(restored[field],s[field])
    }
    await click('',true)
    if(s.week<=4){
@@ -77,7 +87,7 @@ const fs=require('node:fs')
    const upcoming=await read()
    if(upcoming.phase!=='冠军'){
     assert.equal(upcoming.week,s.week+1)
-    assert.equal(upcoming.opponent===s.opponent,s.score[0]!==3)
+    assert.equal(upcoming.opponent===s.opponent,s.score[0]<s.score[1])
    }
   }else if(s.phase==='英雄选择'&&s.week===2){
    await click('按专长');assert.equal((await read()).picks.length,5)

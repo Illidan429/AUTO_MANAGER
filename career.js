@@ -23,7 +23,18 @@ function grow(p,n){
  p.skill=Math.min(p.cap,p.skill+n)
  return p.skill-old
 }
+function restore(s){
+ // A 0.2 map already in play keeps its original rules through settlement.
+ if(!s.tier && (s.phase.startsWith('地图')||s.phase.startsWith('英雄')))s.core=[100,100]
+ return s
+}
+const victory=s=>s.score[0]>s.score[1]
+const eventName=(s,i)=>['开局抢线',objectives[s.map],'争夺首领','高地对峙','决战突袭'][i]
+const focusAt=(s,i)=>[1,s.map%3,0,2,s.map%3][i]
+const impact=[28,40,36,44,100]
 function start(s){
+ s.core=s.tier===0?[100,100]:null
+ s.auto=null
  s.phase='地图禁用'
  s.pool=[0,1,2,3]
  s.score=[0,0];s.rounds=[];s.picks=[];s.foes=[]
@@ -48,7 +59,8 @@ function pick(s,h){
  if(i===4)s.phase='指挥'
 }
 function round(s,t){
- const r=s.rounds.length, focus=[1,s.map%3,0,2,s.map%3][r]
+ if(s.phase!=='指挥')return
+ const r=s.rounds.length, focus=focusAt(s,r)
  const ai=(style(s)+(r===2?1:0))%3
  const counter=t===ai?0:(t+2)%3===ai?6:-6
  const fit=s.picks.reduce((a,h,i)=>a+(h===t?1:0)+(h===s.roster[i].style?1:0)-(s.foes[i]===ai?1:0)+(s.foes[i]<0?2:0),0)
@@ -56,20 +68,37 @@ function round(s,t){
  const luck=Math.floor(s.seed/2147483647*19)-9
  const objective=(t===focus?5:0)-(ai===focus?5:0)
  const gap=avg(s)-enemy(s)+fit+counter+objective+luck
- s.score[gap>=0?0:1]++
- s.rounds.push({t,ai,fit,counter,objective,luck,gap})
- if(Math.max(...s.score)<3)return
- const won=s.score[0]===3
+ const event={t,ai,fit,counter,objective,luck,gap}
+ s.rounds.push(event)
+ const winner=gap>=0?0:1
+ if(s.core){
+  const target=1-winner
+  event.damage=Math.min(s.core[target],impact[r]+Math.min(16,Math.abs(gap)))
+  s.core[target]-=event.damage
+  event.core=[...s.core]
+  s.auto=null
+  if(s.core[target]>0){
+   if(r===0||r===2)s.auto=t
+   return
+  }
+ }
+ s.score[winner]++
+ if(s.core||s.score[winner]===3)settleWeek(s)
+}
+function settleWeek(s){
+ if(s.phase!=='指挥'||Math.max(...s.score)!==(s.core?1:3))return
+ const won=victory(s)
  const prize=(won?850:240)+s.tier*120
  const income=560+s.base[1]*180+prize-wage(s)
  s.cash+=income
  const growth=s.roster.map(p=>grow(p,won?1:2))
- s.log.unshift({rival:rivals[s.tier*2+s.wins],week:s.week,tier:s.tier,score:s.score,income,growth,prize})
+ s.log.unshift({rival:rivals[s.tier*2+s.wins],week:s.week,tier:s.tier,score:s.score,...(s.core?{map:s.map,core:s.core}:{}),income,growth,prize})
  s.log.length=Math.min(20,s.log.length)
  if(won)s.wins++
  s.phase='战报'
 }
 function next(s){
+ if(s.phase!=='战报')return
  if(s.wins>=2){
   if(s.tier===4){s.phase='冠军';return}
   s.tier++;s.wins=0;s.cash+=1200
@@ -77,5 +106,5 @@ function next(s){
  s.week++;s.energy=2+s.base[2];s.phase='总部'
 }
 
-function matchWins(s){return s.wins-Number(s.phase==="战报"&&s.score[0]===3)}
+function matchWins(s){return s.wins-Number(s.phase==="战报"&&victory(s))}
 
