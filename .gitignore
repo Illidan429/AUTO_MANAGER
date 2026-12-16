@@ -4,3 +4,8 @@ node_modules/
 *.log
 output/
 破晓战队.html
+dist/
+*.dpapi
+*.pem
+*.key
+*.bundle

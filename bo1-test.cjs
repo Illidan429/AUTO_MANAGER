@@ -5,7 +5,7 @@ const reload=s=>restore(JSON.parse(JSON.stringify(s)))
 function draft(map=0,h=0){
  const s=fresh()
  s.roster=Array.from({length:5},(_,i)=>prospect(s,i,0))
- start(s);s.map=map;ban(s,14)
+ start(s);s.map=map;s.phase='英雄禁用';ban(s,14)
  for(const v of [h,2,0,1,1])pick(s,v)
  return s
 }

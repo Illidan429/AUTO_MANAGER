@@ -4,7 +4,7 @@ const fs=require('node:fs')
 ;(async()=>{
  const browser=await chromium.launch({channel:'msedge'})
  try{
- const p=await browser.newPage(),errors=[]
+ const p=await browser.newPage({offline:true}),errors=[]
  p.on('pageerror',e=>errors.push(e))
  await p.goto(pathToFileURL(process.argv[2]||'index.html').href)
  const read=async()=>{await p.waitForFunction(()=>window.render_game_to_text&&JSON.parse(window.render_game_to_text()).buttons.length);return p.evaluate(()=>JSON.parse(window.render_game_to_text()))}
@@ -61,11 +61,20 @@ const fs=require('node:fs')
     assert(s.core)
    }
    if(result.auto!=null){
-    assert.deepEqual(result.score,[0,0])
+    assert.deepEqual(result.score,s.score)
     if(s.week===1&&!s.rounds.length)await p.reload()
     await p.waitForFunction(()=>window.render_game_to_text&&JSON.parse(window.render_game_to_text()).rounds.length>=2)
    }
    await p.evaluate(()=>window.advanceTime(2000))
+  }else if(s.phase==='局间'){
+   const last=s.series.results.at(-1)
+   assert(last.core.includes(0))
+   await click('进入')
+   const draft=await read()
+   assert.equal(draft.phase,'英雄禁用')
+   assert.equal(draft.opponent,s.opponent)
+   assert.notEqual(draft.map,last.map)
+   assert.deepEqual(draft.score,s.score)
   }else if(s.phase==='战报'){
    console.log(s.week,s.tier,s.score)
    assert.equal(s.log[0].rival,s.opponent)

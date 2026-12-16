@@ -1,0 +1,42 @@
+const fs = require('node:fs')
+const path = require('node:path').posix
+const {execFileSync} = require('node:child_process')
+process.chdir(require('node:path').resolve(__dirname, '..'))
+const git = (...args) => execFileSync('git', args, {encoding:'utf8'})
+const files = new Set(git('ls-files','-z').split('\0').filter(Boolean))
+const errors = []
+const index = 'docs/README.md'
+const required = ['AGENTS.md','README.md',index,'docs/STATUS.md','docs/ROADMAP.md',
+ 'docs/ARCHITECTURE.md','docs/DECISIONS.md','docs/REPOSITORY.md','docs/CHANGELOG.md','docs/DISPATCH.md']
+for(const name of required) if(!files.has(name)) errors.push('Missing tracked document '+name)
+const linked = new Set()
+let links=0
+for(const file of files){
+ if(/(^|\/)(node_modules|output|\.qa|dist|\.env[^/]*)(\/|$)|\.(dpapi|pem|key|log|bundle)$|^破晓战队\.html$/i.test(file)){
+  errors.push('Private or generated path tracked: '+file)
+  continue
+ }
+ if(!fs.existsSync(file)){errors.push('Missing working file: '+file);continue}
+ if(!file.endsWith('.md'))continue
+ const body=fs.readFileSync(file,'utf8')
+ if(!body.trim())errors.push('Empty document: '+file)
+ for(const [,url] of body.matchAll(/\]\(([^)]+)\)/g)){
+  if(/^(https?:|mailto:|#)/i.test(url))continue
+  const ref=path.join(path.dirname(file),decodeURIComponent(url.split('#')[0]))
+  if(!files.has(ref))errors.push(file+' links to missing or untracked '+ref)
+  if(file===index)linked.add(ref)
+  links++
+ }
+ if(file==='docs/CHANGELOG.md'){
+  for(const [,hash] of body.matchAll(/^\|[^|]+\|\s*([a-f0-9]{7,40})\s*\|/gm)){
+   try {git('rev-parse','--verify','--quiet',hash+'^{commit}')}
+   catch {errors.push('Unknown release commit '+hash+' (requires full history)')}
+  }
+ }
+}
+for(const file of files){
+ if(file.startsWith('docs/')&&file.endsWith('.md')&&file!==index&&!linked.has(file))
+  errors.push('Add to docs/README.md: '+file)
+}
+if(errors.length){console.error(errors.join('\n'));process.exitCode=1}
+else console.log('Repository checks passed: '+files.size+' tracked files, '+links+' local links')

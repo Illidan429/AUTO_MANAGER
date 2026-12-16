@@ -1,5 +1,23 @@
 # 破晓战队
-Phaser 3 中文单机电竞经理原型。执行 npm ci 和 node build.cjs 后双击生成的 破晓战队.html。F 全屏。浏览器本地自动存档，换浏览器、文件路径或清除站点数据可能无法续玩。
 
-开发时直接打开 index.html。安装 Edge 后运行 node smoke.cjs 或 node smoke.cjs 破晓战队.html 复测完整生涯，截图写入 output。规则位于 career.js，画面与交互位于 game.js。查看[制作路线](docs/ROADMAP.md)和[当前交接](docs/STATUS.md)。progress.md 保留历史记录。
-broadcast.js 负责首发卡、比赛播报、复盘和赛程转场。转场期间不接收鼠标操作，结束后自动继续。
+一款使用 Phaser 3 制作的中文单机电竞经理游戏。作为教练，从网吧队开始，签人、训练、建设基地，带队争夺世界冠军。当前为开发原型。
+
+## 试玩
+
+已有离线包时，双击根目录的「破晓战队.html」。按 F 切换全屏。浏览器按本地路径自动存档。请保持浏览器和文件路径不变，备份离线包不会备份生涯。
+
+从源码构建需要 Node.js 和 npm。在仓库根目录运行以下命令。首次构建后打开生成的 HTML，开发调试可直接打开 [index.html](index.html)。
+
+~~~sh
+npm ci
+node build.cjs
+~~~
+
+已有可玩版本时，按[交付检查](docs/REPOSITORY.md)先构建候选包。游戏本身不需要模型密钥。
+
+## 项目入口
+
+- [当前能玩什么、测试结果与已知问题](docs/STATUS.md)
+- [开发路线和验收场景](docs/ROADMAP.md)
+- [版本记录与恢复点](docs/CHANGELOG.md)
+- [文档索引和维护分工](docs/README.md)

@@ -33,25 +33,56 @@ const eventName=(s,i)=>['开局抢线',objectives[s.map],'争夺首领','高地�
 const focusAt=(s,i)=>[1,s.map%3,0,2,s.map%3][i]
 const impact=[28,40,36,44,100]
 function start(s){
- s.core=s.tier===0?[100,100]:null
- s.auto=null
+ s.series=s.tier===1?{maps:[],results:[]}:null
+ resetMap(s)
  s.phase='地图禁用'
- s.pool=[0,1,2,3]
- s.score=[0,0];s.rounds=[];s.picks=[];s.foes=[]
+ s.pool=maps.map((_,i)=>i)
+ s.score=[0,0]
+ delete s.aiBan
+}
+function resetMap(s){
+ s.core=s.tier===0||s.series?[100,100]:null
+ s.auto=null
+ s.rounds=[];s.picks=[];s.foes=[]
+ delete s.map
+ delete s.ban
+ delete s.aiBanHero
 }
 function veto(s,m){
+ if(s.phase!=='地图禁用'||!s.pool.includes(m))return
  const pool=s.pool.filter(x=>x!==m)
+ if(s.series){
+  s.pool=pool;s.phase='地图选择'
+  return
+ }
  const target=pool.find(x=>x%3===style(s))??pool[0]
  s.aiBan=pool.filter(x=>x!==target).sort((a,b)=>s.roster.filter(p=>p.style===b%3).length-s.roster.filter(p=>p.style===a%3).length)[0]
  s.pool=pool.filter(x=>x!==s.aiBan);s.phase='地图选择'
 }
+function chooseMap(s,m){
+ if(s.phase!=='地图选择'||!s.pool.includes(m))return
+ if(s.series){
+  const remaining=s.pool.filter(x=>x!==m)
+  const second=remaining.find(x=>x%3===style(s))??remaining[0]
+  s.series.maps=[m,second,remaining.find(x=>x!==second)]
+ }
+ s.map=m;s.phase='英雄禁用'
+}
+function nextMap(s){
+ if(s.phase!=='局间')return
+ resetMap(s)
+ s.map=s.series.maps[s.series.results.length]
+ s.phase='英雄禁用'
+}
 function ban(s,i){
+ if(s.phase!=='英雄禁用')return
  s.ban=i
  s.aiBanHero=s.roster.map((p,j)=>j*3+p.style).find(x=>Math.floor(x/3)!==Math.floor(i/3))
  s.phase='英雄选择'
 }
 function pick(s,h){
  const i=s.picks.length
+ if(s.phase!=='英雄选择'||[s.ban,s.aiBanHero].includes(i*3+h))return
  const choices=[0,1,2].filter(x=>x!==h&&i*3+x!==s.ban&&i*3+x!==s.aiBanHero)
  // If both bans hit one role, the opponent drafts a reserve specialist.
  s.foes.push(choices.includes(style(s))?style(s):choices[0]??-1)
@@ -83,16 +114,26 @@ function round(s,t){
   }
  }
  s.score[winner]++
- if(s.core||s.score[winner]===3)settleWeek(s)
+ if(s.series){
+  const {map,ban,aiBanHero,picks,foes,core,rounds}=s
+  s.series.results.push({map,ban,aiBanHero,picks,foes,core,rounds})
+  if(s.score[winner]<2){
+   s.phase='局间'
+   return
+  }
+ }
+ settleWeek(s)
 }
 function settleWeek(s){
- if(s.phase!=='指挥'||Math.max(...s.score)!==(s.core?1:3))return
+ const target=s.series?2:s.core?1:3
+ if(s.phase!=='指挥'||Math.max(...s.score)!==target)return
  const won=victory(s)
  const prize=(won?850:240)+s.tier*120
  const income=560+s.base[1]*180+prize-wage(s)
  s.cash+=income
  const growth=s.roster.map(p=>grow(p,won?1:2))
- s.log.unshift({rival:rivals[s.tier*2+s.wins],week:s.week,tier:s.tier,score:s.score,...(s.core?{map:s.map,core:s.core}:{}),income,growth,prize})
+ const mapsPlayed=s.series?.results.map(({map,core})=>({map,core}))
+ s.log.unshift({rival:rivals[s.tier*2+s.wins],week:s.week,tier:s.tier,score:s.score,...(mapsPlayed?{mapsPlayed}:s.core?{map:s.map,core:s.core}:{}),income,growth,prize})
  s.log.length=Math.min(20,s.log.length)
  if(won)s.wins++
  s.phase='战报'
