@@ -1,0 +1,6 @@
+{
+  "dependencies": {
+    "phaser": "^3.90.0",
+    "playwright-core": "^1.55.0"
+  }
+}

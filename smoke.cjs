@@ -1,0 +1,45 @@
+const {chromium}=require('playwright-core'),assert=require('node:assert/strict')
+const {pathToFileURL}=require('node:url')
+const fs=require('node:fs')
+;(async()=>{
+ const browser=await chromium.launch({channel:'msedge'})
+ try{
+ const p=await browser.newPage(),errors=[]
+ p.on('pageerror',e=>errors.push(e))
+ await p.goto(pathToFileURL(process.argv[2]||'index.html').href)
+ const read=async()=>{await p.waitForFunction(()=>window.render_game_to_text&&JSON.parse(window.render_game_to_text()).buttons.length);return p.evaluate(()=>JSON.parse(window.render_game_to_text()))}
+ const click=async(str,last=false)=>{
+  const a=(await read()).buttons.filter(b=>b[0].startsWith(str))
+  assert(a.length,str)
+  const [,x,y]=a[last?a.length-1:0]
+  await p.mouse.click(x,y)
+ }
+ fs.mkdirSync('output',{recursive:true})
+ const seen=new Set()
+ for(let n=0;n<700;n++){
+  const s=await read(),k=s.phase+s.tab
+  assert(s.cash>=0&&s.energy>=0)
+  if(!seen.has(k)){seen.add(k);await p.screenshot({path:'output/'+k+'.png'})}
+  if(s.phase==='冠军'){console.log('champion',s.week,seen);break}
+  if(s.phase==='组队')await click('签约')
+  else if(s.phase==='总部'){
+   if(s.week===1&&s.base[0]===0){await click('基地建设');await click('升级');await click('赛程战绩');await click('阵容训练');continue}
+   if(s.week>1&&s.tab===0&&s.cash>=650&&s.roster.some(a=>a.skill<48+s.tier*9)){await click('转会市场');continue}
+   if(s.tab===1){
+    const offer=s.buttons.find(b=>b[0].startsWith('替换')&&s.roster[(b[2]-347.5)/55].skill<48+s.tier*9)
+    if(offer){await p.mouse.click(offer[1],offer[2]);continue}
+   }else while((await read()).buttons.some(b=>b[0].startsWith('专项')))await click('专项',true)
+   await click('进入')
+  }else if(s.phase==='战报'){
+   console.log(s.week,s.tier,s.score)
+   await click('',true)
+  }else{
+   if(s.week===1&&s.phase==='英雄选择'&&s.picks.length===2){await p.reload();assert.deepEqual((await read()).picks,s.picks)}
+   await click('',true)
+  }
+ }
+ assert.equal((await read()).phase,'冠军')
+ await click('重开');await click('重新组队');assert.equal((await read()).cash,2200)
+ assert.deepEqual(errors,[])
+ }finally{await browser.close()}
+})()
